@@ -3,6 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<!-- APP_VERSION_V1.0 - 每次更新改呢度就得 -->
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>泊鯨高 Parkingo - 停車場高度</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="泊鯨高Parkingo">
@@ -15,7 +19,9 @@ body.admin .admin-only{display:flex !important}
 body.admin .btn-row .admin-only{display:flex !important}
 header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
-.adminBar{display:flex;justify-content:flex-end;align-items:center;margin-top:10px}
+.versionTag{font-size:11px;color:#666;border:1px solid #333;border-radius:99px;padding:2px 8px;margin-left:6px;vertical-align:middle;letter-spacing:0}
+.adminBar{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.adminBar span{font-size:12px;color:#888}
 .adminBtn{height:32px;padding:0 12px;border-radius:99px;border:1px solid #444;background:#222;color:#ccc;font-size:12px;font-weight:700}
 body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 .toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
@@ -62,6 +68,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 .empty{text-align:center;color:#999;margin:40px 16px;line-height:1.8}
 .empty b{color:#fff;font-size:16px}
 .empty span{font-size:28px}
+.versionFoot{text-align:center;color:#555;font-size:11px;margin:24px 0 0}
 #formModal{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
 #formModal.show{display:flex}
 .modalBox{background:#171a21;border:1px solid #333;border-top-left-radius:20px;border-top-right-radius:20px;padding:16px 16px 24px;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;animation:slideUp .25s ease}
@@ -89,8 +96,9 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 </head>
 <body>
 <header>
-  <h1>🐋泊鯨高 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
+  <h1>🐋泊鯨高 Parkingo<span class="versionTag" id="versionTag">V1.0</span><span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
   <div class="adminBar">
+    <span id="adminHint"></span>
     <button class="adminBtn" id="adminBtn" onclick="onAdminBtn()">🔒 管理員</button>
   </div>
 </header>
@@ -127,6 +135,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 <div class="status"><span id="status">⏳ 載入緊政府資料...</span><button class="refresh" onclick="forceRefresh()">🔄 重新整理</button></div>
 <div class="status" id="count"></div>
 <div id="list"></div>
+<div class="versionFoot" id="versionFoot">泊鯨高 V1.0</div>
 
 <div id="formModal" onclick="if(event.target===this) closeForm()">
   <div class="modalBox" id="formBox">
@@ -168,6 +177,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
   </div>
 </div>
 <script>
+const APP_VERSION = 'V1.0';
 const ADMIN_PASS = '6838';
 let MY_HEIGHT = 1.845;
 try{
@@ -190,6 +200,24 @@ let isSaving = false;
 let searchTimer = null;
 let mergedCache = null;
 let lastGovUpdate = 0;
+// 自動更新: 每 60 秒去 server 拎一次最新 index.html, 睇下版本號有冇變
+let _updateCheckedOnce = false;
+let _updatePrompted = false;
+async function checkUpdate(){
+  if(_updatePrompted || isSaving) return;
+  try{
+    let r = await fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'});
+    let t = await r.text();
+    if(!t) return;
+    if(!_updateCheckedOnce){ _updateCheckedOnce = true; return; }
+    if(!t.includes('APP_VERSION_' + APP_VERSION)){
+      _updatePrompted = true;
+      if(confirm('泊鯨高有新版本, 宜家更新?')) location.reload();
+      else setTimeout(()=>{ _updatePrompted = false; }, 60000);
+    }
+  }catch(e){}
+}
+setInterval(checkUpdate, 60000);
 function esc(s){
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -212,7 +240,7 @@ function updateAdminUI(){
   document.body.classList.toggle('admin', isAdmin);
   document.getElementById('adminBtn').textContent = isAdmin ? '🔓 鎖返' : '🔒 管理員';
   var hint = document.getElementById('adminHint');
-  if(hint) hint.textContent = isAdmin ? '🟢 已解鎖' : '🔒 未解鎖';
+  if(hint) hint.textContent = isAdmin ? '🟢 已解鎖' : '';
 }
 function onAdminBtn(){
   if(isAdmin){
@@ -589,6 +617,8 @@ async function loadGov(force){
   invalidateCache(); render();
 }
 async function init(){
+  document.getElementById('versionTag').textContent = APP_VERSION;
+  document.getElementById('versionFoot').textContent = '泊鯨高 ' + APP_VERSION;
   updateAdminUI();
   updateHeightUI();
   await Promise.all([loadGov(false), loadSheet()]);
