@@ -89,7 +89,7 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 const MY_HEIGHT = 1.845;
 const SAFE_HEIGHT = 1.95;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
-const SCRIPT_URL = '貼你個 exec link 喺呢度';
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
 let filter = 'all';
 let govData = [];
 let sheetData = [];
@@ -172,14 +172,12 @@ function editOne(n,a){
   document.getElementById('fNote').value=d.note||'';
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
 }
-// 寫返去 Sheet 嘅核心 function
 async function saveToSheet(obj){
   if(!SCRIPT_URL || SCRIPT_URL.includes('貼你個')){
     console.log('未設定 SCRIPT_URL, 只儲本地');
     return false;
   }
   try{
-    // Apps Script 唔鍾意 application/json 會 preflight, 用 text/plain 避開
     await fetch(SCRIPT_URL, {
       method:'POST',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
@@ -196,15 +194,12 @@ async function quickReal(n,a,real){
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
   let updated = {...d, real};
-  // 1. 即刻更新畫面
   let key = d.name+'|'+(d.area||'');
   manual[key] = updated;
   localStorage.setItem('v23_manual', JSON.stringify(manual));
   render();
-  // 2. 背景寫去 Sheet
   let ok = await saveToSheet(updated);
   if(ok){
-    // 寫完即刻重新 load Sheet, 等所有人睇到嘅都係最新
     await loadSheet(); render();
     document.getElementById('syncMsg').style.display='block';
     setTimeout(()=>document.getElementById('syncMsg').style.display='none', 3000);
