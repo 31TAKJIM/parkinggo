@@ -153,8 +153,8 @@ function render(){
     ${d.note?`<div class="note">💬 ${d.note}</div>`:''}
     <div class="btn-row">
       <button onclick="editOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">✏️ 改實測</button>
-      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入到')">✅ 標入到</button>
-      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入唔到')">❌ 標入唔到</button>
+      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入到')">✅ 入到</button>
+      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入唔到')">❌ 入唔到</button>
     </div>`;
     list.appendChild(div);
   });
@@ -172,19 +172,15 @@ function editOne(n,a){
   document.getElementById('fNote').value=d.note||'';
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
 }
-// ===== 修正咗嘅寫入 function =====
 async function saveToSheet(obj){
   if(!SCRIPT_URL || SCRIPT_URL.includes('貼你個')) return false;
   try{
-    // 關鍵: mode:'no-cors' 避開 Apps Script 302 redirect 嘅 CORS 問題
-    // no-cors 下唔會拋錯, send 咗就當成功, 等 2 秒俾 Google 寫入
     await fetch(SCRIPT_URL, {
       method:'POST',
       mode:'no-cors',
       headers:{'Content-Type':'text/plain;charset=utf-8'},
       body: JSON.stringify(obj)
     });
-    // 等一陣先 reload, 如果唔係會 load 到舊資料
     await new Promise(r=>setTimeout(r, 2000));
     return true;
   }catch(e){
