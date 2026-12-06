@@ -10,9 +10,11 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
-header{position:sticky;top:0;background:#0f1115;padding:16px;border-bottom:1px solid #222;z-index:10}
+/* 1. 成個頂部一齊置頂: 標題 + search + filter */
+.sticky-top{position:sticky;top:0;background:#0f1115;z-index:20;padding:0 0 10px;border-bottom:1px solid #222}
+header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
-.car{margin-top:12px;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
+.car{margin:12px 0 0;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
 .car b{font-size:18px;color:#22c55e}
 .status{margin:12px 16px 0;font-size:13px;color:#aaa}
 .status b{color:#fff}
@@ -60,23 +62,25 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 </style>
 </head>
 <body>
-<header>
-  <h1>🅿️ 泊瓊糕 Parkingo<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
-  <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
-</header>
+<div class="sticky-top">
+  <header>
+    <h1>🅿️ 泊瓊糕 Parkingo<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
+    <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
+  </header>
+  <div class="search">
+    <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣">
+    <button class="add-btn" onclick="goAdd()">＋ 新增</button>
+  </div>
+  <div class="filters">
+    <button class="active" onclick="setFilter('all',this)">全部</button>
+    <button onclick="setFilter('ok',this)">✅ 入得</button>
+    <button onclick="setFilter('warn',this)">⚠️ 牙煙</button>
+    <button onclick="setFilter('no',this)">❌ 入唔到</button>
+    <button onclick="setFilter('real',this)">👥 有實測</button>
+    <button onclick="setFilter('manual',this)">✏️ 我手動加</button>
+  </div>
+</div>
 <div class="status" id="status">⏳ 載入緊政府資料...</div>
-<div class="search">
-  <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣">
-  <button class="add-btn" onclick="goAdd()">＋ 新增</button>
-</div>
-<div class="filters">
-  <button class="active" onclick="setFilter('all',this)">全部</button>
-  <button onclick="setFilter('ok',this)">✅ 入得</button>
-  <button onclick="setFilter('warn',this)">⚠️ 牙煙</button>
-  <button onclick="setFilter('no',this)">❌ 入唔到</button>
-  <button onclick="setFilter('real',this)">👥 有實測</button>
-  <button onclick="setFilter('manual',this)">✏️ 我手動加</button>
-</div>
 <div class="status" id="count"></div>
 <div id="list"></div>
 <div class="box" id="formBox">
