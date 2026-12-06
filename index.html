@@ -10,8 +10,16 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
+/* 未解鎖: 收埋晒所有修改制 */
+body:not(.admin) .admin-only{display:none !important}
+body.admin .admin-only{display:flex !important}
+body.admin .btn-row .admin-only{display:flex !important}
 header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
+.adminBar{display:flex;justify-content:space-between;align-items:center;margin-top:10px}
+.adminBar span{font-size:12px;color:#888}
+.adminBtn{height:32px;padding:0 12px;border-radius:99px;border:1px solid #444;background:#222;color:#ccc;font-size:12px;font-weight:700}
+body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 .toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
 .carbar{margin:10px 16px 0;background:#1e222b;border:1px solid #ffb020;border-radius:12px;padding:10px 12px}
 .carbar .toprow{display:flex;justify-content:space-between;align-items:center;gap:8px}
@@ -29,7 +37,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 .refresh{flex-shrink:0;background:#222;border:1px solid #333;color:#ccc;border-radius:99px;padding:6px 10px;font-size:12px}
 .search{margin:0 16px;display:flex;gap:8px}
 .search input{flex:1;height:52px;border-radius:12px;border:1px solid #333;background:#1e222b;color:#fff;padding:0 16px;font-size:16px;outline:none}
-.add-btn{flex-shrink:0;height:52px;padding:0 16px;border-radius:12px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:15px}
+.add-btn{flex-shrink:0;height:52px;padding:0 16px;border-radius:12px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:15px;align-items:center;justify-content:center}
 .filters{display:flex;gap:8px;margin:12px 16px 0;overflow-x:auto;padding-bottom:4px}
 .filters button{flex-shrink:0;height:36px;padding:0 16px;border-radius:99px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
 .filters button.active{background:#ffb020;color:#000;border-color:#ffb020;font-weight:800}
@@ -49,7 +57,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 .real.warn{background:#2a210f;color:#fbbf24;border:1px solid #ffb020}
 .note{font-size:12px;color:#999;margin-top:6px}
 .btn-row{display:flex;gap:8px;margin-top:10px}
-.btn-row button{flex:1;height:36px;border-radius:10px;border:1px solid #333;background:#262a35;color:#fff;font-size:13px;font-weight:700}
+.btn-row button{flex:1;height:36px;border-radius:10px;border:1px solid #333;background:#262a35;color:#fff;font-size:13px;font-weight:700;align-items:center;justify-content:center}
 .save{width:100%;height:48px;margin-top:14px;border-radius:12px;border:0;background:#ffb020;font-weight:800;font-size:16px;color:#000}
 .save:disabled{background:#555;color:#999}
 .ghost{width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
@@ -57,7 +65,6 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 .empty{text-align:center;color:#999;margin:40px 16px;line-height:1.8}
 .empty b{color:#fff;font-size:16px}
 .empty span{font-size:28px}
-/* 新增 / 修改 Popup - 平時隱藏, 撳先彈 */
 #formModal{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
 #formModal.show{display:flex}
 .modalBox{background:#171a21;border:1px solid #333;border-top-left-radius:20px;border-top-right-radius:20px;padding:16px 16px 24px;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;animation:slideUp .25s ease}
@@ -68,6 +75,14 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 .modalBox label{font-size:13px;color:#aaa;display:block;margin-top:12px}
 .modalBox input,.modalBox select{width:100%;margin-top:5px;height:48px;border-radius:12px;border:1px solid #333;background:#0f1115;color:#fff;padding:0 12px;font-size:16px;outline:none}
 .modalBox textarea{width:100%;margin-top:5px;border-radius:12px;border:1px solid #333;background:#0f1115;color:#fff;padding:10px;font-size:15px;min-height:64px}
+/* 密碼 Popup */
+#adminModal{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1100;display:none;align-items:center;justify-content:center;padding:20px}
+#adminModal.show{display:flex}
+.adminBox{background:#1e222b;border:1px solid #333;border-radius:20px;padding:24px;width:100%;max-width:340px;text-align:center}
+.adminBox h3{margin:0;font-size:18px}
+.adminBox p{font-size:13px;color:#aaa;margin:8px 0 0;line-height:1.5}
+.adminBox input{width:100%;height:52px;margin-top:16px;border-radius:12px;border:1px solid #ffb020;background:#0f1115;color:#fff;font-size:22px;font-weight:800;text-align:center;letter-spacing:8px;outline:none}
+.adminBox .save{margin-top:12px}
 #savingOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
 #savingOverlay.show{display:flex}
 .savingBox{background:#1e222b;border:1px solid #333;border-radius:20px;padding:28px 24px;text-align:center;width:280px}
@@ -80,12 +95,16 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 <body>
 <header>
   <h1>🐋泊鯨高 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
+  <div class="adminBar">
+    <span id="adminHint">🔒 未解鎖 • 只可以睇，改唔到資料</span>
+    <button class="adminBtn" id="adminBtn" onclick="onAdminBtn()">🔒 管理員</button>
+  </div>
   <div style="font-size:12px;color:#888;margin-top:6px">碌落去嗰陣，車高會跟埋 search 一齊黐實頂，等你唔會唔記得用緊幾高嚟計。</div>
 </header>
 <div class="toolbar">
   <div class="search">
     <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣">
-    <button class="add-btn" onclick="goAdd()">＋ 新增</button>
+    <button class="add-btn admin-only" onclick="goAdd()">＋ 新增</button>
   </div>
   <div class="carbar">
     <div class="toprow">
@@ -116,7 +135,6 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 <div class="status" id="count"></div>
 <div id="list"></div>
 
-<!-- 新增 / 修改 Popup -->
 <div id="formModal" onclick="if(event.target===this) closeForm()">
   <div class="modalBox" id="formBox">
     <div class="modalHead">
@@ -141,6 +159,16 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
   </div>
 </div>
 
+<div id="adminModal" onclick="if(event.target===this) closeAdminModal()">
+  <div class="adminBox">
+    <h3>🔒 管理員解鎖</h3>
+    <p>入密碼先可以新增 / 修改資料<br>普通車友只可以睇</p>
+    <input id="adminPass" type="password" inputmode="numeric" placeholder="••••" maxlength="10" autocomplete="off">
+    <button class="save" onclick="checkAdminPass()">🔓 解鎖</button>
+    <button class="ghost" onclick="closeAdminModal()">取消</button>
+  </div>
+</div>
+
 <div id="savingOverlay">
   <div class="savingBox">
     <div class="spinner"></div>
@@ -149,11 +177,14 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
   </div>
 </div>
 <script>
+const ADMIN_PASS = '1234';
 let MY_HEIGHT = 1.845;
 try{
   let saved = parseFloat(localStorage.getItem('parkingo_my_height')||'');
   if(saved && saved > 1 && saved < 3) MY_HEIGHT = saved;
 }catch(e){}
+let isAdmin = false;
+try{ isAdmin = localStorage.getItem('parkingo_admin') === '1'; }catch(e){}
 const SAFE_GAP = 0.10;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
@@ -185,6 +216,45 @@ function statusOf(d){
   if(d.h >= MY_HEIGHT + SAFE_GAP) return {cls:'ok', txt:'✅ 入得'};
   if(d.h >= MY_HEIGHT) return {cls:'warn', txt:'⚠️ 牙煙'};
   return {cls:'no', txt:'❌ 入唔到'};
+}
+// 管理員鎖
+function updateAdminUI(){
+  document.body.classList.toggle('admin', isAdmin);
+  document.getElementById('adminBtn').textContent = isAdmin ? '🔓 鎖返' : '🔒 管理員';
+  document.getElementById('adminHint').textContent = isAdmin ? '🟢 已解鎖 • 而家可以新增 / 修改' : '🔒 未解鎖 • 只可以睇，改唔到資料';
+}
+function onAdminBtn(){
+  if(isAdmin){
+    if(!confirm('鎖返管理員？之後要再入密碼先改到資料')) return;
+    isAdmin = false;
+    try{ localStorage.removeItem('parkingo_admin'); }catch(e){}
+    updateAdminUI(); render(); closeForm();
+  } else {
+    document.getElementById('adminPass').value = '';
+    document.getElementById('adminModal').classList.add('show');
+    setTimeout(()=>document.getElementById('adminPass').focus(), 100);
+  }
+}
+function closeAdminModal(){
+  document.getElementById('adminModal').classList.remove('show');
+}
+function checkAdminPass(){
+  let v = document.getElementById('adminPass').value.trim();
+  if(v === ADMIN_PASS){
+    isAdmin = true;
+    try{ localStorage.setItem('parkingo_admin', '1'); }catch(e){}
+    updateAdminUI(); closeAdminModal(); render();
+    alert('已解鎖！而家可以新增 / 修改資料');
+  } else {
+    alert('密碼錯咗');
+    document.getElementById('adminPass').value = '';
+    document.getElementById('adminPass').focus();
+  }
+}
+document.getElementById('adminPass').addEventListener('keyup', (e)=>{ if(e.key==='Enter') checkAdminPass(); });
+function requireAdmin(){
+  if(!isAdmin){ onAdminBtn(); return false; }
+  return true;
 }
 function updateHeightUI(){
   document.getElementById('myHeight').value = MY_HEIGHT.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
@@ -257,8 +327,8 @@ function hideSaving(){
   btn.disabled = false; btn.textContent = '💾 儲存到 Google Sheet，俾晒所有人睇';
   document.querySelectorAll('button').forEach(b=> b.disabled = false);
 }
-// Popup 控制
 function openForm(){
+  if(!requireAdmin()) return;
   document.getElementById('formModal').classList.add('show');
   document.body.style.overflow = 'hidden';
 }
@@ -269,6 +339,7 @@ function closeForm(){
 }
 function goAdd(){
   if(isSaving) return;
+  if(!requireAdmin()) return;
   document.getElementById('formTitle').textContent = '✏️ 新增停車場';
   ['fName','fArea','fAddr','fHeight','fNote'].forEach(id=> document.getElementById(id).value='');
   document.getElementById('fReal').value='未試';
@@ -294,7 +365,7 @@ function render(){
   list.innerHTML='';
   if(!q){
     document.getElementById('count').textContent = `已載入 • 你架車 ${MY_HEIGHT.toFixed(2)}m • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 打上面搜尋先出結果`;
-    list.innerHTML = `<div class="empty"><span>🐋</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>搵唔到想加嘅場？撳右上角「＋ 新增」</div>`;
+    list.innerHTML = `<div class="empty"><span>🐋</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>${isAdmin ? '搵唔到想加嘅場？撳右上角「＋ 新增」' : '想新增資料？撳頂部「🔒 管理員」入密碼'}</div>`;
     return;
   }
   let filtered = all.filter(d=>{
@@ -328,9 +399,9 @@ function render(){
     ${realHtml}
     ${d.note?`<div class="note">💬 ${esc(d.note)}</div>`:''}
     <div class="btn-row">
-      <button data-act="edit" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✏️ 改實測</button>
-      <button data-act="ok" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✅ 入到</button>
-      <button data-act="no" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">❌ 入唔到</button>
+      <button class="admin-only" data-act="edit" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✏️ 改實測</button>
+      <button class="admin-only" data-act="ok" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✅ 入到</button>
+      <button class="admin-only" data-act="no" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">❌ 入唔到</button>
       <button data-act="nav" data-url="${esc(navUrl)}">🧭 導航</button>
     </div>`;
     frag.appendChild(div);
@@ -340,6 +411,7 @@ function render(){
     const btn = e.target.closest('button[data-act]');
     if(!btn) return;
     if(btn.dataset.act==='nav'){ window.open(btn.dataset.url, '_blank'); return; }
+    if(!requireAdmin()) return;
     const n = btn.dataset.n, a = btn.dataset.a;
     if(btn.dataset.act==='edit') editOne(n,a);
     if(btn.dataset.act==='ok') quickReal(n,a,'入到');
@@ -350,6 +422,7 @@ function render(){
 }
 function editOne(n,a){
   if(isSaving) return;
+  if(!requireAdmin()) return;
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
   document.getElementById('formTitle').textContent = '✏️ 修改實測 - ' + d.name;
@@ -371,6 +444,7 @@ async function saveToSheet(obj){
 }
 async function quickReal(n,a,real){
   if(isSaving) return;
+  if(!requireAdmin()) return;
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
   showSaving();
@@ -393,6 +467,7 @@ async function quickReal(n,a,real){
 }
 async function saveManual(){
   if(isSaving) return;
+  if(!requireAdmin()) return;
   const name=document.getElementById('fName').value.trim();
   if(!name) return alert('請填停車場名');
   showSaving();
@@ -425,6 +500,7 @@ async function saveManual(){
 }
 function clearManual(){
   if(isSaving) return;
+  if(!requireAdmin()) return;
   if(!confirm('清除晒你手動加嘅資料？Sheet 入面嘅資料唔會受影響')) return;
   manual={}; localStorage.removeItem('v23_manual'); invalidateCache(); render(); closeForm();
 }
@@ -523,6 +599,7 @@ async function loadGov(force){
   invalidateCache(); render();
 }
 async function init(){
+  updateAdminUI();
   updateHeightUI();
   await Promise.all([loadGov(false), loadSheet()]);
   render();
