@@ -37,7 +37,6 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 .note{font-size:12px;color:#999;margin-top:6px}
 .btn-row{display:flex;gap:8px;margin-top:10px}
 .btn-row button{flex:1;height:36px;border-radius:10px;border:1px solid #333;background:#262a35;color:#fff;font-size:13px;font-weight:700}
-.btn-row button.del{background:#2a1212;color:#fca5a5;border-color:#ef4444}
 .box{margin:16px;background:#171a21;border:1px solid #262a35;border-radius:16px;padding:14px}
 .box h3{margin:0 0 10px;font-size:16px}
 .box label{font-size:13px;color:#aaa;display:block;margin-top:10px}
@@ -50,7 +49,6 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 .empty{text-align:center;color:#999;margin:40px 16px;line-height:1.8}
 .empty b{color:#fff;font-size:16px}
 .empty span{font-size:28px}
-/* 儲存中全屏遮罩 */
 #savingOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
 #savingOverlay.show{display:flex}
 .savingBox{background:#1e222b;border:1px solid #333;border-radius:20px;padding:28px 24px;text-align:center;width:280px}
@@ -101,7 +99,6 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
   <div style="font-size:12px;color:#666;margin-top:8px">而家 App 改完會即刻寫返去你個 Google Sheet。</div>
 </div>
 
-<!-- 儲存中遮罩 -->
 <div id="savingOverlay">
   <div class="savingBox">
     <div class="spinner"></div>
@@ -150,7 +147,6 @@ function setFilter(f, btn){
   document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active'); render();
 }
-// 顯示 / 收起 儲存中遮罩, 遮住成個畫面, 乜制都撳唔到
 function showSaving(){
   isSaving = true;
   document.getElementById('savingOverlay').classList.add('show');
@@ -358,26 +354,46 @@ async function loadSheet(){
 }
 async function loadGov(){
   try{
-    const res = await fetch('https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TW');
-    const json = await res.json();
-    let list = json.results || [];
-    if(list.length === 0){
-      const res2 = await fetch('https://resource.data.one.gov.hk/td/carpark/basic_info_all.json');
-      const json2 = await res2.json();
-      list = (json2.car_park || []).map(r => ({
-        name: r.name_tc, district: r.district_tc, address: r.displayaddress_tc, height: r.height, remark_tc: r.remark_tc, park_id: r.park_id
-      }));
-    }
-    govData = list.map(r=>({
-      name: r.name || r.name_tc || r.name_en,
-      area: r.district || r.district_tc || '',
-      addr: r.address || r.displayaddress_tc || r.address_tc || r.displayaddress_en || '',
-      h: (r.height!=null && r.height!=='' && r.height!=='N/A') ? parseFloat(r.height) : null,
-      real: '未試',
-      note: r.remark_tc || r.remark || '',
-      park_id: r.park_Id || r.park_id
-    })).filter(d=>d.name);
-    document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 最後更新：${new Date().toLocaleString('zh-HK')}`;
+    govData = [];
+    // 1. 先讀舊 API, 呢個先有 height 欄
+    try{
+      const r1 = await fetch('https://resource.data.one.gov.hk/td/carpark/basic_info_all.json');
+      const j1 = await r1.json();
+      let list = j1.car_park || [];
+      govData = list.map(r=>({
+        name: r.name_tc,
+        area: r.district_tc || '',
+        addr: r.displayaddress_tc || '',
+        h: (r.height && r.height!=='N/A' && r.height!=='') ? parseFloat(r.height) : null,
+        real: '未試',
+        note: r.remark_tc || '',
+        park_id: r.park_id
+      })).filter(d=>d.name);
+    }catch(e){ console.log('basic_info fail', e); }
+    // 2. 再讀新 One-Stop API 補返冇咗嘅場, 記得讀 heightLimit 唔係 height
+    try{
+      const r2 = await fetch('https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TW');
+      const j2 = await r2.json();
+      let list2 = j2.results || [];
+      list2.forEach(r=>{
+        let name = r.name || r.name_tc;
+        if(!name) return;
+        if(govData.find(d=>d.name===name)) return;
+        let hRaw = r.heightLimit ?? r.height ?? r.vehicleHeight ?? r.height_limit;
+        let h = (hRaw!=null && hRaw!=='' && hRaw!=='N/A') ? parseFloat(hRaw) : null;
+        govData.push({
+          name: name,
+          area: r.district || r.district_tc || '',
+          addr: r.displayAddress || r.displayaddress_tc || r.address || '',
+          h: h,
+          real: '未試',
+          note: r.remark || r.remark_tc || '',
+          park_id: r.park_Id || r.park_id
+        });
+      });
+    }catch(e){ console.log('one-stop fail', e); }
+    let withH = govData.filter(d=>d.h!=null).length;
+    document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 有高度嘅得 <b>${withH}</b> 個 • 其餘真係政府冇提供，要靠車友實測`;
   }catch(e){
     document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。手動資料照用到。`;
     govData = [{name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""}];
