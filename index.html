@@ -12,13 +12,15 @@
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
 header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
-.car{margin:12px 0 0;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.car b{font-size:18px;color:#22c55e}
+/* 置頂區: search + 車高 + filter 一齊黐頂 */
+.toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
+.carbar{margin:10px 16px 0;background:#1e222b;border:1px solid #ffb020;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.carbar .label{font-size:14px;font-weight:700}
+.carbar .label small{display:block;font-size:11px;color:#aaa;font-weight:400;margin-top:2px}
 .car-input{display:flex;align-items:center;gap:6px}
-.car-input input{width:82px;height:38px;border-radius:10px;border:1px solid #ffb020;background:#0f1115;color:#fff;font-size:17px;font-weight:800;text-align:center;outline:none}
+.car-input input{width:76px;height:38px;border-radius:10px;border:1px solid #ffb020;background:#0f1115;color:#fff;font-size:17px;font-weight:800;text-align:center;outline:none}
 .car-input span{font-size:14px;color:#aaa}
 .car-set{height:38px;padding:0 14px;border-radius:10px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:14px}
-.toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
 .status{margin:12px 16px 0;font-size:13px;color:#aaa}
 .status b{color:#fff}
 .search{margin:0 16px;display:flex;gap:8px}
@@ -68,20 +70,20 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 <body>
 <header>
   <h1>🅿️ 泊瓊糕 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
-  <div class="car">
-    <span>你架車高度</span>
-    <div class="car-input">
-      <input id="myHeight" type="number" step="0.01" min="1" max="3" inputmode="decimal" value="1.845">
-      <span>m</span>
-      <button class="car-set" onclick="setCarHeight()">Set</button>
-    </div>
-  </div>
-  <div style="font-size:12px;color:#888;margin-top:6px">例如 V23 係 1.845m，改完下面所有結果即刻重新計過，仲會記住你架車。</div>
+  <div style="font-size:12px;color:#888;margin-top:6px">碌落去嗰陣，車高會跟埋 search 一齊黐實頂，等你唔會唔記得用緊幾高嚟計。</div>
 </header>
 <div class="toolbar">
   <div class="search">
     <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣">
     <button class="add-btn" onclick="goAdd()">＋ 新增</button>
+  </div>
+  <div class="carbar">
+    <div class="label">🚙 而家用緊 <span id="carNow" style="color:#ffb020">1.85m</span> 嚟計<small>改咗即刻全頁重新計</small></div>
+    <div class="car-input">
+      <input id="myHeight" type="number" step="0.01" min="1" max="3" inputmode="decimal" value="1.845">
+      <span>m</span>
+      <button class="car-set" onclick="setCarHeight()">Set</button>
+    </div>
   </div>
   <div class="filters">
     <button class="active" onclick="setFilter('all',this)">全部</button>
@@ -145,20 +147,15 @@ function esc(s){
 function normKey(name, area){
   return String(name||'').replace(/[\s\(\)（）\[\]停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
 }
-// FIX: 實測要對返試嗰架車嘅高度, 唔可以盲目優先
 function statusOf(d){
-  // 舊資料冇 realHeight, 一律當係 V23 1.845m 試嘅
   let testH = d.realHeight ? parseFloat(d.realHeight) : 1.845;
   if(d.real==='入到'){
-    // 你架車高過試嗰架, 人哋入到唔代表你入到
     if(MY_HEIGHT > testH + 0.01){
       return {cls:'warn', txt:'⚠️ 車友入到但你可能入唔到', warnReal:true};
     }
     return {cls:'ok', txt:'✅ 車友實測入到'};
   }
   if(d.real==='入唔到'){
-    // 試嗰架比你矮都入唔到, 你更加入唔到
-    // 試嗰架比你高都入唔到, 都有可能你入到, 但為安全都當入唔到, 等官方計
     return {cls:'no', txt:'❌ 車友實測入唔到'};
   }
   if(d.h==null || isNaN(d.h)) return {cls:'warn', txt:'❓ 無高度資料'};
@@ -169,6 +166,7 @@ function statusOf(d){
 function updateHeightUI(){
   document.getElementById('myHeight').value = MY_HEIGHT.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
   document.getElementById('appSub').textContent = `你架車 ${MY_HEIGHT.toFixed(2)}m • 政府API + 車友實測`;
+  document.getElementById('carNow').textContent = MY_HEIGHT.toFixed(2) + 'm';
 }
 function setCarHeight(){
   let v = parseFloat(document.getElementById('myHeight').value);
@@ -314,7 +312,6 @@ async function quickReal(n,a,real){
   if(!d) return;
   showSaving();
   try{
-    // 記低試嗰陣架車幾高, 等第時其他高度嘅車友都計得啱
     let updated = {...d, real, realHeight: MY_HEIGHT};
     let key = normKey(d.name,d.area);
     manual[key] = updated;
