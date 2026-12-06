@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<!-- APP_VERSION_V1.0 - 每次更新改呢度就得 -->
+<!-- APP_VERSION_V1.0 -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -69,6 +69,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 .empty b{color:#fff;font-size:16px}
 .empty span{font-size:28px}
 .versionFoot{text-align:center;color:#555;font-size:11px;margin:24px 0 0}
+.disclaimer{text-align:center;color:#888;font-size:11px;line-height:1.6;margin:10px 20px 0;padding:12px 12px 0;border-top:1px solid #222}
 #formModal{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:1000;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(2px)}
 #formModal.show{display:flex}
 .modalBox{background:#171a21;border:1px solid #333;border-top-left-radius:20px;border-top-right-radius:20px;padding:16px 16px 24px;width:100%;max-width:560px;max-height:88vh;overflow-y:auto;animation:slideUp .25s ease}
@@ -79,6 +80,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 .modalBox label{font-size:13px;color:#aaa;display:block;margin-top:12px}
 .modalBox input,.modalBox select{width:100%;margin-top:5px;height:48px;border-radius:12px;border:1px solid #333;background:#0f1115;color:#fff;padding:0 12px;font-size:16px;outline:none}
 .modalBox textarea{width:100%;margin-top:5px;border-radius:12px;border:1px solid #333;background:#0f1115;color:#fff;padding:10px;font-size:15px;min-height:64px}
+.disclaimerForm{font-size:11px;color:#888;line-height:1.6;text-align:center;margin-top:12px}
 #adminModal{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:1100;display:none;align-items:center;justify-content:center;padding:20px}
 #adminModal.show{display:flex}
 .adminBox{background:#1e222b;border:1px solid #333;border-radius:20px;padding:24px;width:100%;max-width:340px;text-align:center}
@@ -136,6 +138,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 <div class="status" id="count"></div>
 <div id="list"></div>
 <div class="versionFoot" id="versionFoot">泊鯨高 V1.0</div>
+<div class="disclaimer">⚠️ 所有數據僅供參考，一切以現場為準。如資料有誤，恕不負責。</div>
 
 <div id="formModal" onclick="if(event.target===this) closeForm()">
   <div class="modalBox" id="formBox">
@@ -157,6 +160,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
     <button class="save" id="saveBtn" onclick="saveManual()">💾 儲存到 Google Sheet</button>
     <div class="sync" id="syncMsg">✅ 已寫入 Google Sheet！</div>
     <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
+    <div class="disclaimerForm">⚠️ 所有數據僅供參考，一切以現場為準。如資料有誤，恕不負責。</div>
   </div>
 </div>
 
@@ -200,7 +204,6 @@ let isSaving = false;
 let searchTimer = null;
 let mergedCache = null;
 let lastGovUpdate = 0;
-// 自動更新: 每 60 秒去 server 拎一次最新 index.html, 睇下版本號有冇變
 let _updateCheckedOnce = false;
 let _updatePrompted = false;
 async function checkUpdate(){
