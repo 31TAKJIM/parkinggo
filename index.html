@@ -44,11 +44,20 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 .box input,.box select{width:100%;margin-top:5px;height:44px;border-radius:10px;border:1px solid #333;background:#0f1115;color:#fff;padding:0 12px;font-size:15px;outline:none}
 .box textarea{width:100%;margin-top:5px;border-radius:10px;border:1px solid #333;background:#0f1115;color:#fff;padding:10px;font-size:15px;min-height:56px}
 .save{width:100%;height:48px;margin-top:14px;border-radius:12px;border:0;background:#ffb020;font-weight:800;font-size:16px;color:#000}
+.save:disabled{background:#555;color:#999}
 .ghost{width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
 .sync{font-size:12px;color:#7dd79e;margin-top:8px;display:none}
 .empty{text-align:center;color:#999;margin:40px 16px;line-height:1.8}
 .empty b{color:#fff;font-size:16px}
 .empty span{font-size:28px}
+/* 儲存中全屏遮罩 */
+#savingOverlay{position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:9999;display:none;align-items:center;justify-content:center;backdrop-filter:blur(2px)}
+#savingOverlay.show{display:flex}
+.savingBox{background:#1e222b;border:1px solid #333;border-radius:20px;padding:28px 24px;text-align:center;width:280px}
+.spinner{width:44px;height:44px;border:4px solid #333;border-top:4px solid #ffb020;border-radius:50%;margin:0 auto 16px;animation:spin 0.8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.savingBox b{font-size:18px}
+.savingBox p{font-size:13px;color:#aaa;margin:8px 0 0;line-height:1.5}
 </style>
 </head>
 <body>
@@ -86,10 +95,19 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
     <option value="入唔到">入唔到 - 實測優先</option>
   </select>
   <label>備註 / 邊個試過 / 幾時試</label><textarea id="fNote" placeholder="例如：阿強 2026-12-03 試過，入到，入口要慢"></textarea>
-  <button class="save" onclick="saveManual()">💾 儲存到 Google Sheet，俾晒所有人睇</button>
+  <button class="save" id="saveBtn" onclick="saveManual()">💾 儲存到 Google Sheet，俾晒所有人睇</button>
   <div class="sync" id="syncMsg">✅ 已寫入 Google Sheet！</div>
   <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
   <div style="font-size:12px;color:#666;margin-top:8px">而家 App 改完會即刻寫返去你個 Google Sheet。</div>
+</div>
+
+<!-- 儲存中遮罩 -->
+<div id="savingOverlay">
+  <div class="savingBox">
+    <div class="spinner"></div>
+    <b>儲存中...</b>
+    <p>寫緊去 Google Sheet<br>唔好閂咗個頁，等等就得</p>
+  </div>
 </div>
 
 <script>
@@ -101,6 +119,7 @@ let filter = 'all';
 let govData = [];
 let sheetData = [];
 let manual = JSON.parse(localStorage.getItem('v23_manual')||'{}');
+let isSaving = false;
 
 function statusOf(d){
   if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
@@ -126,12 +145,28 @@ function merged(){
   return Array.from(map.values());
 }
 function setFilter(f, btn){
+  if(isSaving) return;
   filter=f;
   document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
   btn.classList.add('active'); render();
 }
-// 新增停車場: 清空 form + 跳落去 + focus
+// 顯示 / 收起 儲存中遮罩, 遮住成個畫面, 乜制都撳唔到
+function showSaving(){
+  isSaving = true;
+  document.getElementById('savingOverlay').classList.add('show');
+  document.getElementById('saveBtn').disabled = true;
+  document.getElementById('saveBtn').textContent = '⏳ 儲存中...';
+  document.querySelectorAll('button').forEach(b=>{ if(b.id!=='saveBtn') b.disabled = true; });
+}
+function hideSaving(){
+  isSaving = false;
+  document.getElementById('savingOverlay').classList.remove('show');
+  document.getElementById('saveBtn').disabled = false;
+  document.getElementById('saveBtn').textContent = '💾 儲存到 Google Sheet，俾晒所有人睇';
+  document.querySelectorAll('button').forEach(b=> b.disabled = false);
+}
 function goAdd(){
+  if(isSaving) return;
   document.getElementById('fName').value='';
   document.getElementById('fArea').value='';
   document.getElementById('fAddr').value='';
@@ -146,14 +181,11 @@ function render(){
   const list = document.getElementById('list');
   const all = merged();
   list.innerHTML='';
-
-  // 未搜嘢就唔 show 晒所有結果, 驚 load 得慢
   if(!q){
     document.getElementById('count').textContent = `已載入 • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 打上面搜尋先出結果`;
     list.innerHTML = `<div class="empty"><span>🔍</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>搵唔到想加嘅場？撳右上角「＋ 新增」</div>`;
     return;
   }
-
   let filtered = all.filter(d=>{
     if(filter==='real' && d.real!=='入到' && d.real!=='入唔到') return false;
     if(filter==='manual' && !d.isManual && !d.isSheet) return false;
@@ -161,7 +193,6 @@ function render(){
     if(q && !(d.name+d.area+d.addr).toLowerCase().includes(q)) return false;
     return true;
   });
-  // 最多只 show 50 個, 唔好一次過 render 晒幾百個
   let show = filtered.slice(0, 50);
   document.getElementById('count').textContent = `顯示 ${show.length} 個 (共搵到 ${filtered.length} 個) • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個`;
   show.forEach(d=>{
@@ -190,6 +221,7 @@ function render(){
   if(filtered.length>50) list.innerHTML += '<div style="text-align:center;color:#999;margin:16px;font-size:13px">只顯示頭 50 個，打準啲個名會搵得快啲</div>';
 }
 function editOne(n,a){
+  if(isSaving) return;
   n=decodeURIComponent(n); a=decodeURIComponent(a);
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
@@ -218,47 +250,59 @@ async function saveToSheet(obj){
   }
 }
 async function quickReal(n,a,real){
+  if(isSaving) return;
   n=decodeURIComponent(n); a=decodeURIComponent(a);
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
-  let updated = {...d, real};
-  let key = d.name+'|'+(d.area||'');
-  manual[key] = updated;
-  localStorage.setItem('v23_manual', JSON.stringify(manual));
-  render();
-  let ok = await saveToSheet(updated);
-  if(ok){
-    await loadSheet(); render();
-    document.getElementById('syncMsg').style.display='block';
-    setTimeout(()=>document.getElementById('syncMsg').style.display='none', 3000);
+  showSaving();
+  try{
+    let updated = {...d, real};
+    let key = d.name+'|'+(d.area||'');
+    manual[key] = updated;
+    localStorage.setItem('v23_manual', JSON.stringify(manual));
+    render();
+    let ok = await saveToSheet(updated);
+    if(ok){
+      await loadSheet(); render();
+      document.getElementById('syncMsg').style.display='block';
+      setTimeout(()=>document.getElementById('syncMsg').style.display='none', 3000);
+    }
+  } finally {
+    hideSaving();
   }
 }
 async function saveManual(){
+  if(isSaving) return;
   const name=document.getElementById('fName').value.trim();
   if(!name) return alert('請填停車場名');
-  const area=document.getElementById('fArea').value.trim();
-  const addr=document.getElementById('fAddr').value.trim();
-  const hVal=document.getElementById('fHeight').value;
-  const real=document.getElementById('fReal').value;
-  const note=document.getElementById('fNote').value.trim();
-  let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
-  let key=name+'|'+area;
-  manual[key]=obj;
-  localStorage.setItem('v23_manual', JSON.stringify(manual));
-  // 儲存完自動幫你搜返呢個場出嚟睇
-  document.getElementById('q').value=name;
-  render();
-  let ok = await saveToSheet(obj);
-  if(ok){
-    await loadSheet(); render();
-    alert('已儲存到 Google Sheet！所有車友都睇到喇');
-  } else {
-    alert('已儲喺你部電話，但未寫到去 Sheet，請檢查 SCRIPT_URL 有冇貼錯');
+  showSaving();
+  try{
+    const area=document.getElementById('fArea').value.trim();
+    const addr=document.getElementById('fAddr').value.trim();
+    const hVal=document.getElementById('fHeight').value;
+    const real=document.getElementById('fReal').value;
+    const note=document.getElementById('fNote').value.trim();
+    let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
+    let key=name+'|'+area;
+    manual[key]=obj;
+    localStorage.setItem('v23_manual', JSON.stringify(manual));
+    document.getElementById('q').value=name;
+    render();
+    let ok = await saveToSheet(obj);
+    if(ok){
+      await loadSheet(); render();
+      alert('已儲存到 Google Sheet！所有車友都睇到喇');
+    } else {
+      alert('已儲喺你部電話，但未寫到去 Sheet，請檢查 SCRIPT_URL 有冇貼錯');
+    }
+    document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
+  } finally {
+    hideSaving();
   }
-  document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
   document.getElementById('list').scrollIntoView({behavior:'smooth'});
 }
 function clearManual(){
+  if(isSaving) return;
   if(!confirm('清除晒你手動加嘅資料？Sheet 入面嘅資料唔會受影響')) return;
   manual={}; localStorage.removeItem('v23_manual'); render();
 }
