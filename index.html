@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>V23 停車場高度 - 政府API版</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0f1115">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
+header{position:sticky;top:0;background:#0f1115;padding:16px;border-bottom:1px solid #222;z-index:10}
+h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px}
+.car{margin-top:12px;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
+.car b{font-size:18px;color:#22c55e}
+.status{margin:12px 16px 0;font-size:13px;color:#aaa}
+.status b{color:#fff}
+.search{margin:12px 16px 0}
+.search input{width:100%;height:52px;border-radius:12px;border:1px solid #333;background:#1e222b;color:#fff;padding:0 16px;font-size:16px;outline:none}
+.filters{display:flex;gap:8px;margin:12px 16px 0;overflow-x:auto;padding-bottom:4px}
+.filters button{flex-shrink:0;height:36px;padding:0 16px;border-radius:99px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
+.filters button.active{background:#ffb020;color:#000;border-color:#ffb020;font-weight:800}
+.card{margin:12px 16px 0;background:#171a21;border:1px solid #262a35;border-radius:16px;padding:14px}
+.card.ok{border-color:#22c55e} .card.warn{border-color:#ffb020} .card.no{border-color:#ef4444}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.name{font-size:17px;font-weight:800} .area{font-size:12px;color:#999;margin-top:2px}
+.badge{font-size:13px;font-weight:800;padding:6px 10px;border-radius:99px;white-space:nowrap;text-align:center;line-height:1.3}
+.ok .badge{background:#22c55e;color:#000} .warn .badge{background:#ffb020;color:#000} .no .badge{background:#ef4444;color:#fff}
+.addr{font-size:13px;color:#aaa;margin-top:8px}
+.meta{display:flex;justify-content:space-between;margin-top:10px;font-size:14px}
+.meta b{font-size:20px}
+.real{margin-top:10px;padding:10px;border-radius:10px;font-size:13px;font-weight:700}
+.real.ok{background:#122a1a;color:#7dd79e;border:1px solid #22c55e}
+.real.no{background:#2a1212;color:#fca5a5;border:1px solid #ef4444}
+.real.unknown{background:#1e222b;color:#aaa}
+.note{font-size:12px;color:#999;margin-top:6px}
+.btn-row{display:flex;gap:8px;margin-top:10px}
+.btn-row button{flex:1;height:36px;border-radius:10px;border:1px solid #333;background:#262a35;color:#fff;font-size:13px;font-weight:700}
+.btn-row button.del{background:#2a1212;color:#fca5a5;border-color:#ef4444}
+.box{margin:16px;background:#171a21;border:1px solid #262a35;border-radius:16px;padding:14px}
+.box h3{margin:0 0 10px;font-size:16px}
+.box label{font-size:13px;color:#aaa;display:block;margin-top:10px}
+.box input,.box select{width:100%;margin-top:5px;height:44px;border-radius:10px;border:1px solid #333;background:#0f1115;color:#fff;padding:0 12px;font-size:15px;outline:none}
+.box textarea{width:100%;margin-top:5px;border-radius:10px;border:1px solid #333;background:#0f1115;color:#fff;padding:10px;font-size:15px;min-height:56px}
+.save{width:100%;height:48px;margin-top:14px;border-radius:12px;border:0;background:#ffb020;font-weight:800;font-size:16px;color:#000}
+.ghost{width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🚙 V23 泊車高度<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
+  <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
+</header>
+
+<div class="status" id="status">⏳ 載入緊政府資料...</div>
+<div class="search"><input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣" oninput="render()"></div>
+<div class="filters">
+  <button class="active" onclick="setFilter('all',this)">全部</button>
+  <button onclick="setFilter('ok',this)">✅ 入得</button>
+  <button onclick="setFilter('warn',this)">⚠️ 牙煙</button>
+  <button onclick="setFilter('no',this)">❌ 入唔到</button>
+  <button onclick="setFilter('real',this)">👥 有實測</button>
+  <button onclick="setFilter('manual',this)">✏️ 我手動加</button>
+</div>
+<div class="status" id="count"></div>
+<div id="list"></div>
+
+<div class="box" id="formBox">
+  <h3>✏️ 手動輸入 / 修改實測</h3>
+  <label>停車場名 *</label><input id="fName" placeholder="例如：時代廣場">
+  <label>地區</label><input id="fArea" placeholder="例如：銅鑼灣">
+  <label>地址</label><input id="fAddr" placeholder="例如：勿地臣街">
+  <label>官方高度 (米) - 如果唔知可留空</label><input id="fHeight" type="number" step="0.01" placeholder="例如：1.9">
+  <label>車友實測 *</label>
+  <select id="fReal">
+    <option value="未試">未試 - 跟官方計</option>
+    <option value="入到">入到 - 實測優先</option>
+    <option value="入唔到">入唔到 - 實測優先</option>
+  </select>
+  <label>備註 / 邊個試過 / 幾時試</label><textarea id="fNote" placeholder="例如：阿強 2026-12-03 試過，入到，入口要慢"></textarea>
+  <button class="save" onclick="saveManual()">💾 儲存呢個場</button>
+  <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
+  <div style="font-size:12px;color:#666;margin-top:8px">手動資料會儲喺你部電話入面 (localStorage)，唔會唔見。下次開 App 會自動同政府資料合併，實測行先。</div>
+</div>
+
+<script>
+const MY_HEIGHT = 1.845;
+const SAFE_HEIGHT = 1.95;
+const API = 'https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&vehicleTypes=privateCar&lang=zh_HK';
+let filter = 'all';
+let govData = [];
+let manual = JSON.parse(localStorage.getItem('v23_manual')||'{}'); // key = 名+地區
+
+function statusOf(d){
+  if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
+  if(d.real==='入唔到') return {cls:'no', txt:'❌ 車友實測入唔到'};
+  if(d.h==null || isNaN(d.h)) return {cls:'warn', txt:'❓ 無高度資料'};
+  if(d.h >= SAFE_HEIGHT) return {cls:'ok', txt:'✅ 官方計入得'};
+  if(d.h >= MY_HEIGHT) return {cls:'warn', txt:'⚠️ 牙煙'};
+  return {cls:'no', txt:'❌ 官方計入唔到'};
+}
+
+function merged(){
+  // 政府 + 手動合併，手動優先
+  let map = new Map();
+  govData.forEach(d=> map.set(d.name+'|'+d.area, d));
+  Object.values(manual).forEach(d=>{
+    let key = d.name+'|'+d.area;
+    if(map.has(key)){
+      let old = map.get(key);
+      map.set(key, {...old, ...d, isManual:true});
+    } else {
+      map.set(key, {...d, isManual:true, isNew:true});
+    }
+  });
+  return Array.from(map.values());
+}
+
+function setFilter(f, btn){
+  filter=f;
+  document.querySelectorAll('.filters button').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active'); render();
+}
+
+function render(){
+  const q = document.getElementById('q').value.toLowerCase();
+  const list = document.getElementById('list');
+  const all = merged();
+  list.innerHTML='';
+  let filtered = all.filter(d=>{
+    if(filter==='real' && d.real!=='入到' && d.real!=='入唔到') return false;
+    if(filter==='manual' && !d.isManual) return false;
+    if(filter!=='all' && filter!=='real' && filter!=='manual' && statusOf(d).cls!==filter) return false;
+    if(q && !(d.name+d.area+d.addr).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  document.getElementById('count').textContent = `顯示 ${filtered.length} 個 • 政府共 ${govData.length} 個 • 我手動 ${Object.keys(manual).length} 個`;
+  filtered.forEach(d=>{
+    const s = statusOf(d);
+    const div = document.createElement('div');
+    div.className='card '+s.cls;
+    let realHtml = '';
+    if(d.real==='入到') realHtml = `<div class="real ok">👥 車友實測：入到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}實際入到</div>`;
+    else if(d.real==='入唔到') realHtml = `<div class="real no">👥 車友實測：入唔到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}車友試過入唔到，唔好搏</div>`;
+    else realHtml = `<div class="real unknown">👥 車友實測：未試 • 靠官方數字估</div>`;
+    let hText = d.h!=null ? `${d.h.toFixed(2)}m` : '無資料';
+    let diffText = d.h!=null ? `剩 ${(d.h - MY_HEIGHT).toFixed(2)}m` : '';
+    div.innerHTML = `<div class="top"><div><div class="name">${d.name} ${d.isManual?'✏️':''}</div><div class="area">${d.area||''} ${d.isNew?'• 手動新增':''}</div></div><div class="badge">${s.txt}</div></div>
+    <div class="addr">📍 ${d.addr||''}</div>
+    <div class="meta"><span>官方限高 <b>${hText}</b></span><span>${diffText}</span></div>
+    ${realHtml}
+    ${d.note?`<div class="note">💬 ${d.note}</div>`:''}
+    <div class="btn-row">
+      <button onclick="editOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">✏️ 改實測</button>
+      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入到')">✅ 標入到</button>
+      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入唔到')">❌ 標入唔到</button>
+      ${d.isManual?`<button class="del" onclick="delOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">刪除</button>`:''}
+    </div>`;
+    list.appendChild(div);
+  });
+  if(filtered.length===0) list.innerHTML='<div style="text-align:center;color:#999;margin:30px">搵唔到，試下打地區名，或者直接手動加</div>';
+}
+
+function editOne(n,a){
+  n=decodeURIComponent(n); a=decodeURIComponent(a);
+  let d = merged().find(x=>x.name===n && (x.area||'')===a);
+  if(!d) return;
+  document.getElementById('fName').value=d.name;
+  document.getElementById('fArea').value=d.area||'';
+  document.getElementById('fAddr').value=d.addr||'';
+  document.getElementById('fHeight').value=d.h??'';
+  document.getElementById('fReal').value=d.real||'未試';
+  document.getElementById('fNote').value=d.note||'';
+  document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
+}
+function quickReal(n,a,real){
+  n=decodeURIComponent(n); a=decodeURIComponent(a);
+  let d = merged().find(x=>x.name===n && (x.area||'')===a);
+  if(!d) return;
+  let key = d.name+'|'+(d.area||'');
+  manual[key] = {...d, real, note: d.note||''};
+  localStorage.setItem('v23_manual', JSON.stringify(manual));
+  render();
+}
+function delOne(n,a){
+  n=decodeURIComponent(n); a=decodeURIComponent(a);
+  if(!confirm('刪除你手動加嘅呢個場？')) return;
+  delete manual[n+'|'+a];
+  localStorage.setItem('v23_manual', JSON.stringify(manual));
+  render();
+}
+function saveManual(){
+  const name=document.getElementById('fName').value.trim();
+  if(!name) return alert('請填停車場名');
+  const area=document.getElementById('fArea').value.trim();
+  const addr=document.getElementById('fAddr').value.trim();
+  const hVal=document.getElementById('fHeight').value;
+  const real=document.getElementById('fReal').value;
+  const note=document.getElementById('fNote').value.trim();
+  let key=name+'|'+area;
+  manual[key]={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
+  localStorage.setItem('v23_manual', JSON.stringify(manual));
+  // 清空
+  document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
+  render(); alert('已儲存！');
+  document.getElementById('list').scrollIntoView({behavior:'smooth'});
+}
+function clearManual(){
+  if(!confirm('清除晒你手動加嘅資料？政府資料唔會受影響')) return;
+  manual={}; localStorage.removeItem('v23_manual'); render();
+}
+
+async function loadGov(){
+  try{
+    const res = await fetch(API);
+    const json = await res.json();
+    govData = (json.results||[]).map(r=>({
+      name: r.name_tc || r.name_en,
+      area: r.district_tc || '',
+      addr: r.address_tc || r.address_en || '',
+      h: r.height!=null ? parseFloat(r.height) : null,
+      real: '未試',
+      note: r.remark_tc || '',
+      park_id: r.park_id
+    })).filter(d=>d.name);
+    document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 最後更新：${new Date().toLocaleString('zh-HK')}`;
+  }catch(e){
+    document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。手動資料照用到。`;
+    // 後備示範
+    govData = [
+      {name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""},
+      {name:"利園一期", area:"銅鑼灣", addr:"希慎道", h:2.0, real:"未試", note:""},
+      {name:"荃灣多層停車場", area:"荃灣", addr:"青山公路174號", h:2.0, real:"未試", note:""},
+    ];
+  }
+  render();
+}
+loadGov();
+</script>
+</body>
+</html>
