@@ -86,10 +86,9 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 <script>
 const MY_HEIGHT = 1.845;
 const SAFE_HEIGHT = 1.95;
-const API = 'https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TC';
 let filter = 'all';
 let govData = [];
-let manual = JSON.parse(localStorage.getItem('v23_manual')||'{}'); // key = 名+地區
+let manual = JSON.parse(localStorage.getItem('v23_manual')||'{}');
 
 function statusOf(d){
   if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
@@ -101,7 +100,6 @@ function statusOf(d){
 }
 
 function merged(){
-  // 政府 + 手動合併，手動優先
   let map = new Map();
   govData.forEach(d=> map.set(d.name+'|'+d.area, d));
   Object.values(manual).forEach(d=>{
@@ -200,7 +198,6 @@ function saveManual(){
   let key=name+'|'+area;
   manual[key]={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
   localStorage.setItem('v23_manual', JSON.stringify(manual));
-  // 清空
   document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
   render(); alert('已儲存！');
   document.getElementById('list').scrollIntoView({behavior:'smooth'});
@@ -212,21 +209,38 @@ function clearManual(){
 
 async function loadGov(){
   try{
-    const res = await fetch(API);
+    // 1. 先試 One-Stop, lang 一定要用 zh_TW, 唔係 zh_TC
+    const res = await fetch('https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TW');
     const json = await res.json();
-    govData = (json.results||[]).map(r=>({
-      name: r.name_tc || r.name_en,
-      area: r.district_tc || '',
-      addr: r.address_tc || r.address_en || '',
-      h: r.height!=null ? parseFloat(r.height) : null,
+    let list = json.results || [];
+
+    // 2. 如果 One-Stop 返空, 轉去運輸署舊版 basic_info_all.json
+    if(list.length === 0){
+      const res2 = await fetch('https://resource.data.one.gov.hk/td/carpark/basic_info_all.json');
+      const json2 = await res2.json();
+      list = (json2.car_park || []).map(r => ({
+        name: r.name_tc,
+        district: r.district_tc,
+        address: r.displayaddress_tc,
+        height: r.height,
+        remark_tc: r.remark_tc,
+        park_id: r.park_id
+      }));
+    }
+
+    govData = list.map(r=>({
+      name: r.name || r.name_tc || r.name_en,
+      area: r.district || r.district_tc || '',
+      addr: r.address || r.displayaddress_tc || r.address_tc || r.displayaddress_en || '',
+      h: (r.height!=null && r.height!=='' && r.height!=='N/A') ? parseFloat(r.height) : null,
       real: '未試',
-      note: r.remark_tc || '',
-      park_id: r.park_id
+      note: r.remark_tc || r.remark || '',
+      park_id: r.park_Id || r.park_id
     })).filter(d=>d.name);
+
     document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 最後更新：${new Date().toLocaleString('zh-HK')}`;
   }catch(e){
     document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。手動資料照用到。`;
-    // 後備示範
     govData = [
       {name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""},
       {name:"利園一期", area:"銅鑼灣", addr:"希慎道", h:2.0, real:"未試", note:""},
