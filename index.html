@@ -12,9 +12,12 @@
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
 header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
-.car{margin:12px 0 0;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
+.car{margin:12px 0 0;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .car b{font-size:18px;color:#22c55e}
-/* 關鍵: 淨係呢個 toolbar 置頂, 標題唔置頂, 等佢碌走 */
+.car-input{display:flex;align-items:center;gap:6px}
+.car-input input{width:82px;height:38px;border-radius:10px;border:1px solid #ffb020;background:#0f1115;color:#fff;font-size:17px;font-weight:800;text-align:center;outline:none}
+.car-input span{font-size:14px;color:#aaa}
+.car-set{height:38px;padding:0 14px;border-radius:10px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:14px}
 .toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
 .status{margin:12px 16px 0;font-size:13px;color:#aaa}
 .status b{color:#fff}
@@ -63,8 +66,16 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 </head>
 <body>
 <header>
-  <h1>🅿️ 泊瓊糕 Parkingo<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
-  <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
+  <h1>🅿️ 泊瓊糕 Parkingo<span id="appSub">iCAR V23 1.845m • 政府API + 車友實測</span></h1>
+  <div class="car">
+    <span>你架車高度</span>
+    <div class="car-input">
+      <input id="myHeight" type="number" step="0.01" min="1" max="3" inputmode="decimal" value="1.845">
+      <span>m</span>
+      <button class="car-set" onclick="setCarHeight()">Set</button>
+    </div>
+  </div>
+  <div style="font-size:12px;color:#888;margin-top:6px">例如 V23 係 1.845m，改完下面所有結果即刻重新計過，仲會記住你架車。</div>
 </header>
 <div class="toolbar">
   <div class="search">
@@ -109,8 +120,13 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
   </div>
 </div>
 <script>
-const MY_HEIGHT = 1.845;
-const SAFE_HEIGHT = 1.95;
+// 車高由用家自己 set, 預設 1.845 (V23), 儲喺 localStorage
+let MY_HEIGHT = 1.845;
+try{
+  let saved = parseFloat(localStorage.getItem('parkingo_my_height')||'');
+  if(saved && saved > 1 && saved < 3) MY_HEIGHT = saved;
+}catch(e){}
+const SAFE_GAP = 0.10; // 要多 10cm 先叫穩陣
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
 const CACHE_KEY = 'v23_gov_cache';
@@ -129,14 +145,29 @@ function esc(s){
 function normKey(name, area){
   return String(name||'').replace(/[\s\(\)（）\[\]停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
 }
+// 全部結果都係用 MY_HEIGHT 即時計
 function statusOf(d){
   if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
   if(d.real==='入唔到') return {cls:'no', txt:'❌ 車友實測入唔到'};
   if(d.h==null || isNaN(d.h)) return {cls:'warn', txt:'❓ 無高度資料'};
-  if(d.h >= SAFE_HEIGHT) return {cls:'ok', txt:'✅ 官方計入得'};
+  if(d.h >= MY_HEIGHT + SAFE_GAP) return {cls:'ok', txt:'✅ 入得'};
   if(d.h >= MY_HEIGHT) return {cls:'warn', txt:'⚠️ 牙煙'};
-  return {cls:'no', txt:'❌ 官方計入唔到'};
+  return {cls:'no', txt:'❌ 入唔到'};
 }
+function updateHeightUI(){
+  document.getElementById('myHeight').value = MY_HEIGHT.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
+  document.getElementById('appSub').textContent = `你架車 ${MY_HEIGHT.toFixed(2)}m • 政府API + 車友實測`;
+}
+function setCarHeight(){
+  let v = parseFloat(document.getElementById('myHeight').value);
+  if(!v || v < 1 || v > 3) return alert('請輸入正確車高，例如 1.845');
+  MY_HEIGHT = v;
+  localStorage.setItem('parkingo_my_height', String(v));
+  updateHeightUI();
+  invalidateCache(); render();
+}
+document.getElementById('myHeight').addEventListener('change', setCarHeight);
+document.getElementById('myHeight').addEventListener('keyup', (e)=>{ if(e.key==='Enter') setCarHeight(); });
 function merged(){
   if(mergedCache) return mergedCache;
   let map = new Map();
@@ -193,7 +224,7 @@ function render(){
   const all = merged();
   list.innerHTML='';
   if(!q){
-    document.getElementById('count').textContent = `已載入 • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 打上面搜尋先出結果`;
+    document.getElementById('count').textContent = `已載入 • 你架車 ${MY_HEIGHT.toFixed(2)}m • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 打上面搜尋先出結果`;
     list.innerHTML = `<div class="empty"><span>🔍</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>搵唔到想加嘅場？撳右上角「＋ 新增」</div>`;
     return;
   }
@@ -205,7 +236,7 @@ function render(){
     return true;
   });
   let show = filtered.slice(0, 50);
-  document.getElementById('count').textContent = `顯示 ${show.length} 個 (共搵到 ${filtered.length} 個) • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個`;
+  document.getElementById('count').textContent = `顯示 ${show.length} 個 (共搵到 ${filtered.length} 個) • 你架車 ${MY_HEIGHT.toFixed(2)}m • 政府共 ${govData.length} 個`;
   const frag = document.createDocumentFragment();
   show.forEach(d=>{
     const s = statusOf(d);
@@ -407,6 +438,7 @@ async function loadGov(){
   invalidateCache(); render();
 }
 async function init(){
+  updateHeightUI();
   await Promise.all([loadGov(), loadSheet()]);
   render();
 }
