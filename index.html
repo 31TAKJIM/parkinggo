@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>泊鯨糕 Parkingo - 停車場高度</title>
+<title>泊鯨高 Parkingo - 停車場高度</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="泊鯨糕Parkingo">
+<meta name="apple-mobile-web-app-title" content="泊鯨高Parkingo">
 <meta name="theme-color" content="#0f1115">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -73,7 +73,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 </head>
 <body>
 <header>
-  <h1>🐋 泊鯨糕 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
+  <h1>🐋泊鯨高 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
   <div style="font-size:12px;color:#888;margin-top:6px">碌落去嗰陣，車高會跟埋 search 一齊黐實頂，等你唔會唔記得用緊幾高嚟計。</div>
 </header>
 <div class="toolbar">
@@ -186,7 +186,7 @@ function setCarHeight(v){
   MY_HEIGHT = val;
   localStorage.setItem('parkingo_my_height', String(val));
   updateHeightUI();
-  render(); // BUG FIX: 改車高唔使 invalidate merged, 只係重新計分
+  render();
 }
 document.getElementById('myHeight').addEventListener('change', ()=>setCarHeight());
 document.getElementById('myHeight').addEventListener('keyup', (e)=>{ if(e.key==='Enter') setCarHeight(); });
@@ -195,7 +195,6 @@ document.getElementById('presets').addEventListener('click', (e)=>{
   if(!b) return;
   setCarHeight(parseFloat(b.dataset.h));
 });
-// BUG FIX: merge 嗰陣 null / 空值唔好蓋走舊值, 唔係會洗走官方高度
 function mergeFields(oldObj, newObj){
   let out = {...oldObj};
   for(let k in newObj){
