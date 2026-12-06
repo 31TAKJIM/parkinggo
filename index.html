@@ -40,6 +40,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 .real.ok{background:#122a1a;color:#7dd79e;border:1px solid #22c55e}
 .real.no{background:#2a1212;color:#fca5a5;border:1px solid #ef4444}
 .real.unknown{background:#1e222b;color:#aaa}
+.real.warn{background:#2a210f;color:#fbbf24;border:1px solid #ffb020}
 .note{font-size:12px;color:#999;margin-top:6px}
 .btn-row{display:flex;gap:8px;margin-top:10px}
 .btn-row button{flex:1;height:36px;border-radius:10px;border:1px solid #333;background:#262a35;color:#fff;font-size:13px;font-weight:700}
@@ -66,7 +67,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 </head>
 <body>
 <header>
-  <h1>🅿️ 泊瓊糕 Parkingo<span id="appSub">iCAR V23 1.845m • 政府API + 車友實測</span></h1>
+  <h1>🅿️ 泊瓊糕 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
   <div class="car">
     <span>你架車高度</span>
     <div class="car-input">
@@ -120,13 +121,12 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
   </div>
 </div>
 <script>
-// 車高由用家自己 set, 預設 1.845 (V23), 儲喺 localStorage
 let MY_HEIGHT = 1.845;
 try{
   let saved = parseFloat(localStorage.getItem('parkingo_my_height')||'');
   if(saved && saved > 1 && saved < 3) MY_HEIGHT = saved;
 }catch(e){}
-const SAFE_GAP = 0.10; // 要多 10cm 先叫穩陣
+const SAFE_GAP = 0.10;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
 const CACHE_KEY = 'v23_gov_cache';
@@ -145,10 +145,22 @@ function esc(s){
 function normKey(name, area){
   return String(name||'').replace(/[\s\(\)（）\[\]停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
 }
-// 全部結果都係用 MY_HEIGHT 即時計
+// FIX: 實測要對返試嗰架車嘅高度, 唔可以盲目優先
 function statusOf(d){
-  if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
-  if(d.real==='入唔到') return {cls:'no', txt:'❌ 車友實測入唔到'};
+  // 舊資料冇 realHeight, 一律當係 V23 1.845m 試嘅
+  let testH = d.realHeight ? parseFloat(d.realHeight) : 1.845;
+  if(d.real==='入到'){
+    // 你架車高過試嗰架, 人哋入到唔代表你入到
+    if(MY_HEIGHT > testH + 0.01){
+      return {cls:'warn', txt:'⚠️ 車友入到但你可能入唔到', warnReal:true};
+    }
+    return {cls:'ok', txt:'✅ 車友實測入到'};
+  }
+  if(d.real==='入唔到'){
+    // 試嗰架比你矮都入唔到, 你更加入唔到
+    // 試嗰架比你高都入唔到, 都有可能你入到, 但為安全都當入唔到, 等官方計
+    return {cls:'no', txt:'❌ 車友實測入唔到'};
+  }
   if(d.h==null || isNaN(d.h)) return {cls:'warn', txt:'❓ 無高度資料'};
   if(d.h >= MY_HEIGHT + SAFE_GAP) return {cls:'ok', txt:'✅ 入得'};
   if(d.h >= MY_HEIGHT) return {cls:'warn', txt:'⚠️ 牙煙'};
@@ -243,8 +255,12 @@ function render(){
     const div = document.createElement('div');
     div.className='card '+s.cls;
     let realHtml = '';
-    if(d.real==='入到') realHtml = `<div class="real ok">👥 車友實測：入到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}實際入到</div>`;
-    else if(d.real==='入唔到') realHtml = `<div class="real no">👥 車友實測：入唔到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}車友試過入唔到，唔好搏</div>`;
+    let testH = d.realHeight ? parseFloat(d.realHeight) : 1.845;
+    if(d.real==='入到'){
+      if(s.warnReal) realHtml = `<div class="real warn">⚠️ 車友用 ${testH.toFixed(2)}m 車實測入到，但你 ${MY_HEIGHT.toFixed(2)}m 高過佢，官方又得 ${d.h?d.h.toFixed(2)+'m':''}，唔好搏</div>`;
+      else realHtml = `<div class="real ok">👥 車友實測：入到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}用 ${testH.toFixed(2)}m 車試過入到</div>`;
+    }
+    else if(d.real==='入唔到') realHtml = `<div class="real no">👥 車友實測：入唔到！${d.h?`官方 ${d.h.toFixed(2)}m，` : ''}用 ${testH.toFixed(2)}m 車試過入唔到</div>`;
     else realHtml = `<div class="real unknown">👥 車友實測：未試 • 靠官方數字估</div>`;
     let hText = d.h!=null ? `${d.h.toFixed(2)}m` : '無資料';
     let diffText = d.h!=null ? `剩 ${(d.h - MY_HEIGHT).toFixed(2)}m` : '';
@@ -298,7 +314,8 @@ async function quickReal(n,a,real){
   if(!d) return;
   showSaving();
   try{
-    let updated = {...d, real};
+    // 記低試嗰陣架車幾高, 等第時其他高度嘅車友都計得啱
+    let updated = {...d, real, realHeight: MY_HEIGHT};
     let key = normKey(d.name,d.area);
     manual[key] = updated;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
@@ -325,7 +342,7 @@ async function saveManual(){
     const hVal=document.getElementById('fHeight').value;
     const real=document.getElementById('fReal').value;
     const note=document.getElementById('fNote').value.trim();
-    let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
+    let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note, realHeight: MY_HEIGHT};
     let key=normKey(name,area);
     manual[key]=obj;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
@@ -379,6 +396,7 @@ async function loadSheet(){
     const cH = findCol(['官方高度','高度','height','Height','限高']);
     const cNote = findCol(['備註','备注','note','Note','備注']);
     const cReal = findCol(['車友實測','车友实测','實測','实测','real','Real']);
+    const cRealH = findCol(['實測車高','实测车高','realHeight','測試車高','車高']);
     sheetData = rows.slice(1).map(r=>{
       const get = (i) => i>=0 && r[i] ? r[i].trim() : '';
       const name = get(cName);
@@ -390,7 +408,9 @@ async function loadSheet(){
       if(real.includes('唔') || real.includes('入唔到')) real = '入唔到';
       else if(real.includes('入到')) real = '入到';
       else if(real.includes('未')) real = '未試';
-      return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote) };
+      let rhRaw = get(cRealH).replace(/米|m|M| /g,'');
+      let realHeight = rhRaw ? parseFloat(rhRaw) : null;
+      return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote), realHeight };
     }).filter(Boolean);
     invalidateCache();
   }catch(e){ sheetData = []; }
