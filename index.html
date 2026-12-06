@@ -80,7 +80,7 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
   <label>備註 / 邊個試過 / 幾時試</label><textarea id="fNote" placeholder="例如：阿強 2026-12-03 試過，入到，入口要慢"></textarea>
   <button class="save" onclick="saveManual()">💾 儲存呢個場</button>
   <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
-  <div style="font-size:12px;color:#666;margin-top:8px">手動資料會儲喺你部電話入面 (localStorage)。Google Sheet 嘅資料係俾所有人睇，會自動合併，Sheet 行先過政府，電話手動行先過 Sheet。</div>
+  <div style="font-size:12px;color:#666;margin-top:8px">Google Sheet 會自動合併，Sheet 行先過政府，電話手動行先過 Sheet。</div>
 </div>
 
 <script>
@@ -223,16 +223,39 @@ function parseCSV(text){
   return rows;
 }
 async function loadSheet(){
-  if(!SHEET_ID) return;
   try{
-    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/gviz/tq?tqx=out:csv&sheet=Sheet1`;
+    // 用 export, 唔使理個分頁叫咩名, gid=0 即係第一頁
+    const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
     const res = await fetch(url);
     const text = await res.text();
-    const rows = parseCSV(text);
+    const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));
+    if(rows.length===0) return;
+    // 第一行係標題, 用標題名嚟搵欄, 唔靠次序
+    const header = rows[0].map(h=>h.trim());
+    const findCol = (names) => {
+      for(let n of names){ let i = header.indexOf(n); if(i!==-1) return i; }
+      return -1;
+    };
+    const cName = findCol(['停車場','停车场','name','Name','停車場名']);
+    const cArea = findCol(['地區','地区','area','Area']);
+    const cAddr = findCol(['地址','address','Address']);
+    const cH = findCol(['官方高度','高度','height','Height','限高']);
+    const cNote = findCol(['備註','备注','note','Note','備注']);
+    const cReal = findCol(['車友實測','车友实测','實測','实测','real','Real']);
+    console.log('Sheet header:', header, {cName,cArea,cAddr,cH,cNote,cReal});
     sheetData = rows.slice(1).map(r=>{
-      const [name, area, addr, h, real, note] = r.map(v=>(v||'').trim());
+      const get = (i) => i>=0 && r[i] ? r[i].trim() : '';
+      const name = get(cName);
       if(!name) return null;
-      return { name, area: area||'', addr: addr||'', h: h?parseFloat(h):null, real: real||'未試', note: note||'' };
+      let hRaw = get(cH).replace(/米|m|M| /g,'');
+      let h = hRaw ? parseFloat(hRaw) : null;
+      if(h!=null && isNaN(h)) h = null;
+      let real = get(cReal) || '未試';
+      // 容錯: 入唔到有時打咗入吾到 / 入唔到
+      if(real.includes('唔') || real.includes('吾') || real.includes('唔到') || real.toLowerCase().includes('no')) real = '入唔到';
+      else if(real.includes('入到') || real.toLowerCase().includes('yes')) real = '入到';
+      else if(real.includes('未')) real = '未試';
+      return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote) };
     }).filter(Boolean);
     console.log('Sheet loaded', sheetData.length, sheetData[0]);
   }catch(e){
@@ -278,4 +301,4 @@ async function init(){
 init();
 </script>
 </body>
-</html>
+</html>  
