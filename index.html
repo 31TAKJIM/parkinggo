@@ -3,26 +3,30 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>泊瓊糕 Parkingo - V23 停車場高度</title>
+<title>泊鯨糕 Parkingo - 停車場高度</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="泊瓊糕Parkingo">
+<meta name="apple-mobile-web-app-title" content="泊鯨糕Parkingo">
 <meta name="theme-color" content="#0f1115">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
 header{padding:16px 16px 0}
 h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
-/* 置頂區: search + 車高 + filter 一齊黐頂 */
 .toolbar{position:sticky;top:0;z-index:50;background:#0f1115;padding:12px 0 10px;border-bottom:1px solid #222}
-.carbar{margin:10px 16px 0;background:#1e222b;border:1px solid #ffb020;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.carbar{margin:10px 16px 0;background:#1e222b;border:1px solid #ffb020;border-radius:12px;padding:10px 12px}
+.carbar .toprow{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .carbar .label{font-size:14px;font-weight:700}
 .carbar .label small{display:block;font-size:11px;color:#aaa;font-weight:400;margin-top:2px}
 .car-input{display:flex;align-items:center;gap:6px}
 .car-input input{width:76px;height:38px;border-radius:10px;border:1px solid #ffb020;background:#0f1115;color:#fff;font-size:17px;font-weight:800;text-align:center;outline:none}
 .car-input span{font-size:14px;color:#aaa}
 .car-set{height:38px;padding:0 14px;border-radius:10px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:14px}
-.status{margin:12px 16px 0;font-size:13px;color:#aaa}
+.presets{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.presets button{height:28px;padding:0 10px;border-radius:99px;border:1px solid #444;background:#0f1115;color:#ccc;font-size:12px}
+.presets button.active{background:#ffb020;color:#000;border-color:#ffb020;font-weight:800}
+.status{margin:12px 16px 0;font-size:13px;color:#aaa;display:flex;justify-content:space-between;gap:8px;align-items:center}
 .status b{color:#fff}
+.refresh{flex-shrink:0;background:#222;border:1px solid #333;color:#ccc;border-radius:99px;padding:6px 10px;font-size:12px}
 .search{margin:0 16px;display:flex;gap:8px}
 .search input{flex:1;height:52px;border-radius:12px;border:1px solid #333;background:#1e222b;color:#fff;padding:0 16px;font-size:16px;outline:none}
 .add-btn{flex-shrink:0;height:52px;padding:0 16px;border-radius:12px;border:0;background:#ffb020;color:#000;font-weight:800;font-size:15px}
@@ -69,7 +73,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
 </head>
 <body>
 <header>
-  <h1>🅿️ 泊瓊糕 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
+  <h1>🐋 泊鯨糕 Parkingo<span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
   <div style="font-size:12px;color:#888;margin-top:6px">碌落去嗰陣，車高會跟埋 search 一齊黐實頂，等你唔會唔記得用緊幾高嚟計。</div>
 </header>
 <div class="toolbar">
@@ -78,11 +82,19 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
     <button class="add-btn" onclick="goAdd()">＋ 新增</button>
   </div>
   <div class="carbar">
-    <div class="label">🚙 而家用緊 <span id="carNow" style="color:#ffb020">1.85m</span> 嚟計<small>改咗即刻全頁重新計</small></div>
-    <div class="car-input">
-      <input id="myHeight" type="number" step="0.01" min="1" max="3" inputmode="decimal" value="1.845">
-      <span>m</span>
-      <button class="car-set" onclick="setCarHeight()">Set</button>
+    <div class="toprow">
+      <div class="label">🚙 而家用緊 <span id="carNow" style="color:#ffb020">1.85m</span> 嚟計<small>改咗即刻全頁重新計</small></div>
+      <div class="car-input">
+        <input id="myHeight" type="number" step="0.01" min="1" max="3" inputmode="decimal" value="1.845">
+        <span>m</span>
+        <button class="car-set" onclick="setCarHeight()">Set</button>
+      </div>
+    </div>
+    <div class="presets" id="presets">
+      <button data-h="1.845">V23 1.845</button>
+      <button data-h="1.90">1.90</button>
+      <button data-h="2.00">2.00</button>
+      <button data-h="2.10">2.10</button>
     </div>
   </div>
   <div class="filters">
@@ -94,7 +106,7 @@ h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb
     <button onclick="setFilter('manual',this)">✏️ 我手動加</button>
   </div>
 </div>
-<div class="status" id="status">⏳ 載入緊政府資料...</div>
+<div class="status"><span id="status">⏳ 載入緊政府資料...</span><button class="refresh" onclick="forceRefresh()">🔄 重新整理</button></div>
 <div class="status" id="count"></div>
 <div id="list"></div>
 <div class="box" id="formBox">
@@ -141,6 +153,7 @@ try{ manual = JSON.parse(localStorage.getItem('v23_manual')||'{}'); }catch(e){ m
 let isSaving = false;
 let searchTimer = null;
 let mergedCache = null;
+let lastGovUpdate = 0;
 function esc(s){
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -150,14 +163,10 @@ function normKey(name, area){
 function statusOf(d){
   let testH = d.realHeight ? parseFloat(d.realHeight) : 1.845;
   if(d.real==='入到'){
-    if(MY_HEIGHT > testH + 0.01){
-      return {cls:'warn', txt:'⚠️ 車友入到但你可能入唔到', warnReal:true};
-    }
+    if(MY_HEIGHT > testH + 0.01) return {cls:'warn', txt:'⚠️ 車友入到但你可能入唔到', warnReal:true};
     return {cls:'ok', txt:'✅ 車友實測入到'};
   }
-  if(d.real==='入唔到'){
-    return {cls:'no', txt:'❌ 車友實測入唔到'};
-  }
+  if(d.real==='入唔到') return {cls:'no', txt:'❌ 車友實測入唔到'};
   if(d.h==null || isNaN(d.h)) return {cls:'warn', txt:'❓ 無高度資料'};
   if(d.h >= MY_HEIGHT + SAFE_GAP) return {cls:'ok', txt:'✅ 入得'};
   if(d.h >= MY_HEIGHT) return {cls:'warn', txt:'⚠️ 牙煙'};
@@ -167,30 +176,49 @@ function updateHeightUI(){
   document.getElementById('myHeight').value = MY_HEIGHT.toFixed(3).replace(/0+$/,'').replace(/\.$/,'');
   document.getElementById('appSub').textContent = `你架車 ${MY_HEIGHT.toFixed(2)}m • 政府API + 車友實測`;
   document.getElementById('carNow').textContent = MY_HEIGHT.toFixed(2) + 'm';
+  document.querySelectorAll('#presets button').forEach(b=>{
+    b.classList.toggle('active', Math.abs(parseFloat(b.dataset.h) - MY_HEIGHT) < 0.001);
+  });
 }
-function setCarHeight(){
-  let v = parseFloat(document.getElementById('myHeight').value);
-  if(!v || v < 1 || v > 3) return alert('請輸入正確車高，例如 1.845');
-  MY_HEIGHT = v;
-  localStorage.setItem('parkingo_my_height', String(v));
+function setCarHeight(v){
+  let val = v !== undefined ? v : parseFloat(document.getElementById('myHeight').value);
+  if(!val || val < 1 || val > 3) return alert('請輸入正確車高，例如 1.845');
+  MY_HEIGHT = val;
+  localStorage.setItem('parkingo_my_height', String(val));
   updateHeightUI();
-  invalidateCache(); render();
+  render(); // BUG FIX: 改車高唔使 invalidate merged, 只係重新計分
 }
-document.getElementById('myHeight').addEventListener('change', setCarHeight);
+document.getElementById('myHeight').addEventListener('change', ()=>setCarHeight());
 document.getElementById('myHeight').addEventListener('keyup', (e)=>{ if(e.key==='Enter') setCarHeight(); });
+document.getElementById('presets').addEventListener('click', (e)=>{
+  let b = e.target.closest('button[data-h]');
+  if(!b) return;
+  setCarHeight(parseFloat(b.dataset.h));
+});
+// BUG FIX: merge 嗰陣 null / 空值唔好蓋走舊值, 唔係會洗走官方高度
+function mergeFields(oldObj, newObj){
+  let out = {...oldObj};
+  for(let k in newObj){
+    let v = newObj[k];
+    if(v === null || v === undefined || v === '') continue;
+    if(k === 'real' && v === '未試') continue;
+    out[k] = v;
+  }
+  return out;
+}
 function merged(){
   if(mergedCache) return mergedCache;
   let map = new Map();
   govData.forEach(d=> map.set(normKey(d.name,d.area), {...d, _key: normKey(d.name,d.area)}));
   sheetData.forEach(d=>{
     let key = normKey(d.name,d.area);
-    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, name: old.name, isSheet:true}); }
-    else { map.set(key, {...d, _key:key, isSheet:true, isNew:true}); }
+    if(map.has(key)) map.set(key, mergeFields(map.get(key), {...d, isSheet:true}));
+    else map.set(key, {...d, _key:key, isSheet:true, isNew:true});
   });
   Object.values(manual).forEach(d=>{
     let key = normKey(d.name,d.area);
-    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, name: old.name, isManual:true}); }
-    else { map.set(key, {...d, _key:key, isManual:true, isNew:true}); }
+    if(map.has(key)) map.set(key, mergeFields(map.get(key), {...d, isManual:true}));
+    else map.set(key, {...d, _key:key, isManual:true, isNew:true});
   });
   mergedCache = Array.from(map.values());
   return mergedCache;
@@ -228,6 +256,13 @@ function onSearchInput(){
   searchTimer = setTimeout(render, 250);
 }
 document.getElementById('q').addEventListener('input', onSearchInput);
+async function forceRefresh(){
+  if(isSaving) return;
+  localStorage.removeItem(CACHE_KEY);
+  document.getElementById('status').textContent = '⏳ 重新拉緊政府資料...';
+  await Promise.all([loadGov(true), loadSheet()]);
+  render();
+}
 function render(){
   const q = document.getElementById('q').value.trim().toLowerCase();
   const list = document.getElementById('list');
@@ -235,7 +270,7 @@ function render(){
   list.innerHTML='';
   if(!q){
     document.getElementById('count').textContent = `已載入 • 你架車 ${MY_HEIGHT.toFixed(2)}m • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 打上面搜尋先出結果`;
-    list.innerHTML = `<div class="empty"><span>🔍</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>搵唔到想加嘅場？撳右上角「＋ 新增」</div>`;
+    list.innerHTML = `<div class="empty"><span>🐋</span><br><b>打停車場名 / 地區 / 地址先出結果</b><br>例如：銅鑼灣、時代廣場、太古城<br><br>搵唔到想加嘅場？撳右上角「＋ 新增」</div>`;
     return;
   }
   let filtered = all.filter(d=>{
@@ -262,6 +297,7 @@ function render(){
     else realHtml = `<div class="real unknown">👥 車友實測：未試 • 靠官方數字估</div>`;
     let hText = d.h!=null ? `${d.h.toFixed(2)}m` : '無資料';
     let diffText = d.h!=null ? `剩 ${(d.h - MY_HEIGHT).toFixed(2)}m` : '';
+    let navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((d.name||'') + ' ' + (d.addr||'') + ' 香港')}`;
     div.innerHTML = `<div class="top"><div><div class="name">${esc(d.name)} ${d.isManual?'✏️':''} ${d.isSheet?'📄':''}</div><div class="area">${esc(d.area||'')} ${d.isNew?'• 手動新增':''}</div></div><div class="badge">${s.txt}</div></div>
     <div class="addr">📍 ${esc(d.addr||'')}</div>
     <div class="meta"><span>官方限高 <b>${hText}</b></span><span>${diffText}</span></div>
@@ -271,6 +307,7 @@ function render(){
       <button data-act="edit" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✏️ 改實測</button>
       <button data-act="ok" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✅ 入到</button>
       <button data-act="no" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">❌ 入唔到</button>
+      <button data-act="nav" data-url="${esc(navUrl)}">🧭 導航</button>
     </div>`;
     frag.appendChild(div);
   });
@@ -278,6 +315,7 @@ function render(){
   list.onclick = (e)=>{
     const btn = e.target.closest('button[data-act]');
     if(!btn) return;
+    if(btn.dataset.act==='nav'){ window.open(btn.dataset.url, '_blank'); return; }
     const n = btn.dataset.n, a = btn.dataset.a;
     if(btn.dataset.act==='edit') editOne(n,a);
     if(btn.dataset.act==='ok') quickReal(n,a,'入到');
@@ -320,7 +358,7 @@ async function quickReal(n,a,real){
     let ok = await saveToSheet(updated);
     if(ok){
       let idx = sheetData.findIndex(s=>normKey(s.name,s.area)===key);
-      if(idx>=0) sheetData[idx] = {...sheetData[idx], ...updated};
+      if(idx>=0) sheetData[idx] = mergeFields(sheetData[idx], updated);
       else sheetData.push(updated);
       invalidateCache(); render();
       document.getElementById('syncMsg').style.display='block';
@@ -348,7 +386,7 @@ async function saveManual(){
     let ok = await saveToSheet(obj);
     if(ok){
       let idx = sheetData.findIndex(s=>normKey(s.name,s.area)===key);
-      if(idx>=0) sheetData[idx] = {...sheetData[idx], ...obj};
+      if(idx>=0) sheetData[idx] = mergeFields(sheetData[idx], obj);
       else sheetData.push(obj);
       invalidateCache(); render();
       alert('已儲存到 Google Sheet！所有車友都睇到喇');
@@ -386,7 +424,7 @@ async function loadSheet(){
     const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));
     if(rows.length===0) return;
     const header = rows[0].map(h=>h.trim());
-    const findCol = (names) => { for(let n of names){ let i = header.indexOf(n); if(i!==-1) return i; } return -1; };
+    const findCol = (names) => { for(let n of names){ let i = header.findIndex(h=>names.includes(h)); if(i!==-1) return i; } return -1; };
     const cName = findCol(['停車場','停车场','name','Name','停車場名']);
     const cArea = findCol(['地區','地区','area','Area']);
     const cAddr = findCol(['地址','address','Address']);
@@ -407,18 +445,22 @@ async function loadSheet(){
       else if(real.includes('未')) real = '未試';
       let rhRaw = get(cRealH).replace(/米|m|M| /g,'');
       let realHeight = rhRaw ? parseFloat(rhRaw) : null;
+      if(realHeight && isNaN(realHeight)) realHeight = null;
       return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote), realHeight };
     }).filter(Boolean);
     invalidateCache();
   }catch(e){ sheetData = []; }
 }
-async function loadGov(){
+async function loadGov(force){
   try{
-    const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
-    if(cached && Date.now() - cached.time < CACHE_TTL && cached.data?.length){
-      govData = cached.data;
-      document.getElementById('status').innerHTML = `✅ 政府資料 (快取) • 共 <b>${govData.length}</b> 個場`;
-      return;
+    if(!force){
+      const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+      if(cached && Date.now() - cached.time < CACHE_TTL && cached.data?.length){
+        govData = cached.data;
+        lastGovUpdate = cached.time;
+        document.getElementById('status').innerHTML = `✅ 政府資料 (快取 ${new Date(cached.time).toLocaleString('zh-HK',{hour:'2-digit',minute:'2-digit'})}) • 共 <b>${govData.length}</b> 個場`;
+        return;
+      }
     }
   }catch(e){}
   try{
@@ -446,7 +488,8 @@ async function loadGov(){
         govData.push({name, area: r.district||r.district_tc||'', addr: r.displayAddress||r.displayaddress_tc||r.address||'', h, real:'未試', note: r.remark||r.remark_tc||'', park_id: r.park_Id||r.park_id});
       });
     }
-    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({time: Date.now(), data: govData})); }catch(e){}
+    lastGovUpdate = Date.now();
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({time: lastGovUpdate, data: govData})); }catch(e){}
     let withH = govData.filter(d=>d.h!=null).length;
     document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 有高度嘅得 <b>${withH}</b> 個`;
   }catch(e){
@@ -456,7 +499,7 @@ async function loadGov(){
 }
 async function init(){
   updateHeightUI();
-  await Promise.all([loadGov(), loadSheet()]);
+  await Promise.all([loadGov(false), loadSheet()]);
   render();
 }
 init();
