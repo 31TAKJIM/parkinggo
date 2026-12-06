@@ -3,14 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>V23 停車場高度 - 政府API版</title>
+<title>泊瓊糕 Parkingo - V23 停車場高度</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="泊瓊糕Parkingo">
 <meta name="theme-color" content="#0f1115">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;font-family:-apple-system,"PingFang HK",sans-serif;background:#0f1115;color:#fff;padding-bottom:40px}
 header{position:sticky;top:0;background:#0f1115;padding:16px;border-bottom:1px solid #222;z-index:10}
-h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px}
+h1{font-size:26px;margin:0;letter-spacing:1px} h1 span{font-size:13px;color:#ffb020;display:block;margin-top:4px;font-weight:400;letter-spacing:0}
 .car{margin-top:12px;background:#1e222b;border:1px solid #333;border-radius:12px;padding:12px;display:flex;justify-content:space-between;align-items:center}
 .car b{font-size:18px;color:#22c55e}
 .status{margin:12px 16px 0;font-size:13px;color:#aaa}
@@ -60,7 +61,7 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 </head>
 <body>
 <header>
-  <h1>🚙 V23 泊車高度<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
+  <h1>🅿️ 泊瓊糕 Parkingo<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
   <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
 </header>
 <div class="status" id="status">⏳ 載入緊政府資料...</div>
@@ -109,7 +110,7 @@ const SAFE_HEIGHT = 1.95;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
 const CACHE_KEY = 'v23_gov_cache';
-const CACHE_TTL = 1000 * 60 * 60 * 6; // 政府資料 6 小時先再問一次
+const CACHE_TTL = 1000 * 60 * 60 * 6;
 let filter = 'all';
 let govData = [];
 let sheetData = [];
@@ -118,14 +119,11 @@ try{ manual = JSON.parse(localStorage.getItem('v23_manual')||'{}'); }catch(e){ m
 let isSaving = false;
 let searchTimer = null;
 let mergedCache = null;
-
-// 優化 1: 防 XSS, 所有由 Sheet / 政府嚟嘅名都要 escape
 function esc(s){
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-// 優化 2: 歸一化個名, 等政府同 Sheet 唔會因為差個標點就變兩個場
 function normKey(name, area){
-  return String(name||'').replace(/[\s\(\)（）\[\]【】停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
+  return String(name||'').replace(/[\s\(\)（）\[\]停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
 }
 function statusOf(d){
   if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
@@ -180,7 +178,6 @@ function goAdd(){
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
   setTimeout(()=>document.getElementById('fName').focus(), 500);
 }
-// 優化 3: Debounce + DocumentFragment, 打完字停 250ms 先 render, 一次過畫晒
 function onSearchInput(){
   clearTimeout(searchTimer);
   searchTimer = setTimeout(render, 250);
@@ -229,7 +226,6 @@ function render(){
     frag.appendChild(div);
   });
   list.appendChild(frag);
-  // 優化 4: Event delegation, 唔使每個制都綁一個 onclick
   list.onclick = (e)=>{
     const btn = e.target.closest('button[data-act]');
     if(!btn) return;
@@ -274,7 +270,6 @@ async function quickReal(n,a,real){
     invalidateCache(); render();
     let ok = await saveToSheet(updated);
     if(ok){
-      // 優化 5: 唔使重新 load 成個 Sheet, 直接更新嗰一行就得
       let idx = sheetData.findIndex(s=>normKey(s.name,s.area)===key);
       if(idx>=0) sheetData[idx] = {...sheetData[idx], ...updated};
       else sheetData.push(updated);
@@ -366,7 +361,6 @@ async function loadSheet(){
   }catch(e){ sheetData = []; }
 }
 async function loadGov(){
-  // 優化 6: 政府資料 cache 6 小時, 唔使每次開都重新 download
   try{
     const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
     if(cached && Date.now() - cached.time < CACHE_TTL && cached.data?.length){
