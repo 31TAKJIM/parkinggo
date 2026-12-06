@@ -63,10 +63,9 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
   <h1>🚙 V23 泊車高度<span>iCAR V23 1.845m • 政府API + 車友實測</span></h1>
   <div class="car"><span>你架車 V23</span><b>1.845m</b></div>
 </header>
-
 <div class="status" id="status">⏳ 載入緊政府資料...</div>
 <div class="search">
-  <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣" oninput="render()">
+  <input id="q" placeholder="🔍 搜停車場 / 地區 / 地址，例如：銅鑼灣">
   <button class="add-btn" onclick="goAdd()">＋ 新增</button>
 </div>
 <div class="filters">
@@ -79,7 +78,6 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 </div>
 <div class="status" id="count"></div>
 <div id="list"></div>
-
 <div class="box" id="formBox">
   <h3>✏️ 新增停車場 / 修改實測</h3>
   <label>停車場名 *</label><input id="fName" placeholder="例如：時代廣場">
@@ -98,7 +96,6 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
   <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
   <div style="font-size:12px;color:#666;margin-top:8px">而家 App 改完會即刻寫返去你個 Google Sheet。</div>
 </div>
-
 <div id="savingOverlay">
   <div class="savingBox">
     <div class="spinner"></div>
@@ -106,18 +103,30 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
     <p>寫緊去 Google Sheet<br>唔好閂咗個頁，等等就得</p>
   </div>
 </div>
-
 <script>
 const MY_HEIGHT = 1.845;
 const SAFE_HEIGHT = 1.95;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw6Cvc-KXJBPffPpIPVzFIR3q9n-RYcJiBmH9rQqX-tOaY9QCjsbL2XTw_04eEntR8Q/exec';
+const CACHE_KEY = 'v23_gov_cache';
+const CACHE_TTL = 1000 * 60 * 60 * 6; // 政府資料 6 小時先再問一次
 let filter = 'all';
 let govData = [];
 let sheetData = [];
-let manual = JSON.parse(localStorage.getItem('v23_manual')||'{}');
+let manual = {};
+try{ manual = JSON.parse(localStorage.getItem('v23_manual')||'{}'); }catch(e){ manual = {}; }
 let isSaving = false;
+let searchTimer = null;
+let mergedCache = null;
 
+// 優化 1: 防 XSS, 所有由 Sheet / 政府嚟嘅名都要 escape
+function esc(s){
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+// 優化 2: 歸一化個名, 等政府同 Sheet 唔會因為差個標點就變兩個場
+function normKey(name, area){
+  return String(name||'').replace(/[\s\(\)（）\[\]【】停車場停车场]/g,'').toLowerCase() + '|' + String(area||'').replace(/\s/g,'');
+}
 function statusOf(d){
   if(d.real==='入到') return {cls:'ok', txt:'✅ 車友實測入到'};
   if(d.real==='入唔到') return {cls:'no', txt:'❌ 車友實測入唔到'};
@@ -127,20 +136,23 @@ function statusOf(d){
   return {cls:'no', txt:'❌ 官方計入唔到'};
 }
 function merged(){
+  if(mergedCache) return mergedCache;
   let map = new Map();
-  govData.forEach(d=> map.set(d.name+'|'+d.area, d));
+  govData.forEach(d=> map.set(normKey(d.name,d.area), {...d, _key: normKey(d.name,d.area)}));
   sheetData.forEach(d=>{
-    let key = d.name+'|'+d.area;
-    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, isSheet:true}); }
-    else { map.set(key, {...d, isSheet:true, isNew:true}); }
+    let key = normKey(d.name,d.area);
+    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, name: old.name, isSheet:true}); }
+    else { map.set(key, {...d, _key:key, isSheet:true, isNew:true}); }
   });
   Object.values(manual).forEach(d=>{
-    let key = d.name+'|'+d.area;
-    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, isManual:true}); }
-    else { map.set(key, {...d, isManual:true, isNew:true}); }
+    let key = normKey(d.name,d.area);
+    if(map.has(key)){ let old = map.get(key); map.set(key, {...old, ...d, name: old.name, isManual:true}); }
+    else { map.set(key, {...d, _key:key, isManual:true, isNew:true}); }
   });
-  return Array.from(map.values());
+  mergedCache = Array.from(map.values());
+  return mergedCache;
 }
+function invalidateCache(){ mergedCache = null; }
 function setFilter(f, btn){
   if(isSaving) return;
   filter=f;
@@ -150,28 +162,30 @@ function setFilter(f, btn){
 function showSaving(){
   isSaving = true;
   document.getElementById('savingOverlay').classList.add('show');
-  document.getElementById('saveBtn').disabled = true;
-  document.getElementById('saveBtn').textContent = '⏳ 儲存中...';
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = true; btn.textContent = '⏳ 儲存中...';
   document.querySelectorAll('button').forEach(b=>{ if(b.id!=='saveBtn') b.disabled = true; });
 }
 function hideSaving(){
   isSaving = false;
   document.getElementById('savingOverlay').classList.remove('show');
-  document.getElementById('saveBtn').disabled = false;
-  document.getElementById('saveBtn').textContent = '💾 儲存到 Google Sheet，俾晒所有人睇';
+  const btn = document.getElementById('saveBtn');
+  btn.disabled = false; btn.textContent = '💾 儲存到 Google Sheet，俾晒所有人睇';
   document.querySelectorAll('button').forEach(b=> b.disabled = false);
 }
 function goAdd(){
   if(isSaving) return;
-  document.getElementById('fName').value='';
-  document.getElementById('fArea').value='';
-  document.getElementById('fAddr').value='';
-  document.getElementById('fHeight').value='';
-  document.getElementById('fNote').value='';
+  ['fName','fArea','fAddr','fHeight','fNote'].forEach(id=> document.getElementById(id).value='');
   document.getElementById('fReal').value='未試';
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
   setTimeout(()=>document.getElementById('fName').focus(), 500);
 }
+// 優化 3: Debounce + DocumentFragment, 打完字停 250ms 先 render, 一次過畫晒
+function onSearchInput(){
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(render, 250);
+}
+document.getElementById('q').addEventListener('input', onSearchInput);
 function render(){
   const q = document.getElementById('q').value.trim().toLowerCase();
   const list = document.getElementById('list');
@@ -191,6 +205,7 @@ function render(){
   });
   let show = filtered.slice(0, 50);
   document.getElementById('count').textContent = `顯示 ${show.length} 個 (共搵到 ${filtered.length} 個) • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個`;
+  const frag = document.createDocumentFragment();
   show.forEach(d=>{
     const s = statusOf(d);
     const div = document.createElement('div');
@@ -201,24 +216,33 @@ function render(){
     else realHtml = `<div class="real unknown">👥 車友實測：未試 • 靠官方數字估</div>`;
     let hText = d.h!=null ? `${d.h.toFixed(2)}m` : '無資料';
     let diffText = d.h!=null ? `剩 ${(d.h - MY_HEIGHT).toFixed(2)}m` : '';
-    div.innerHTML = `<div class="top"><div><div class="name">${d.name} ${d.isManual?'✏️':''} ${d.isSheet?'📄':''}</div><div class="area">${d.area||''} ${d.isNew?'• 手動新增':''}</div></div><div class="badge">${s.txt}</div></div>
-    <div class="addr">📍 ${d.addr||''}</div>
+    div.innerHTML = `<div class="top"><div><div class="name">${esc(d.name)} ${d.isManual?'✏️':''} ${d.isSheet?'📄':''}</div><div class="area">${esc(d.area||'')} ${d.isNew?'• 手動新增':''}</div></div><div class="badge">${s.txt}</div></div>
+    <div class="addr">📍 ${esc(d.addr||'')}</div>
     <div class="meta"><span>官方限高 <b>${hText}</b></span><span>${diffText}</span></div>
     ${realHtml}
-    ${d.note?`<div class="note">💬 ${d.note}</div>`:''}
+    ${d.note?`<div class="note">💬 ${esc(d.note)}</div>`:''}
     <div class="btn-row">
-      <button onclick="editOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">✏️ 改實測</button>
-      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入到')">✅ 入到</button>
-      <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入唔到')">❌ 入唔到</button>
+      <button data-act="edit" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✏️ 改實測</button>
+      <button data-act="ok" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✅ 入到</button>
+      <button data-act="no" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">❌ 入唔到</button>
     </div>`;
-    list.appendChild(div);
+    frag.appendChild(div);
   });
+  list.appendChild(frag);
+  // 優化 4: Event delegation, 唔使每個制都綁一個 onclick
+  list.onclick = (e)=>{
+    const btn = e.target.closest('button[data-act]');
+    if(!btn) return;
+    const n = btn.dataset.n, a = btn.dataset.a;
+    if(btn.dataset.act==='edit') editOne(n,a);
+    if(btn.dataset.act==='ok') quickReal(n,a,'入到');
+    if(btn.dataset.act==='no') quickReal(n,a,'入唔到');
+  };
   if(filtered.length===0) list.innerHTML='<div style="text-align:center;color:#999;margin:30px">搵唔到，試下打地區名，或者撳「＋ 新增」自己加</div>';
   if(filtered.length>50) list.innerHTML += '<div style="text-align:center;color:#999;margin:16px;font-size:13px">只顯示頭 50 個，打準啲個名會搵得快啲</div>';
 }
 function editOne(n,a){
   if(isSaving) return;
-  n=decodeURIComponent(n); a=decodeURIComponent(a);
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
   document.getElementById('fName').value=d.name;
@@ -230,42 +254,35 @@ function editOne(n,a){
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
 }
 async function saveToSheet(obj){
-  if(!SCRIPT_URL || SCRIPT_URL.includes('貼你個')) return false;
+  if(!SCRIPT_URL) return false;
   try{
-    await fetch(SCRIPT_URL, {
-      method:'POST',
-      mode:'no-cors',
-      headers:{'Content-Type':'text/plain;charset=utf-8'},
-      body: JSON.stringify(obj)
-    });
-    await new Promise(r=>setTimeout(r, 2000));
+    await fetch(SCRIPT_URL, {method:'POST', mode:'no-cors', headers:{'Content-Type':'text/plain;charset=utf-8'}, body: JSON.stringify(obj)});
+    await new Promise(r=>setTimeout(r, 1500));
     return true;
-  }catch(e){
-    console.error('saveToSheet fail', e);
-    return false;
-  }
+  }catch(e){ return false; }
 }
 async function quickReal(n,a,real){
   if(isSaving) return;
-  n=decodeURIComponent(n); a=decodeURIComponent(a);
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
   showSaving();
   try{
     let updated = {...d, real};
-    let key = d.name+'|'+(d.area||'');
+    let key = normKey(d.name,d.area);
     manual[key] = updated;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
-    render();
+    invalidateCache(); render();
     let ok = await saveToSheet(updated);
     if(ok){
-      await loadSheet(); render();
+      // 優化 5: 唔使重新 load 成個 Sheet, 直接更新嗰一行就得
+      let idx = sheetData.findIndex(s=>normKey(s.name,s.area)===key);
+      if(idx>=0) sheetData[idx] = {...sheetData[idx], ...updated};
+      else sheetData.push(updated);
+      invalidateCache(); render();
       document.getElementById('syncMsg').style.display='block';
       setTimeout(()=>document.getElementById('syncMsg').style.display='none', 3000);
     }
-  } finally {
-    hideSaving();
-  }
+  } finally { hideSaving(); }
 }
 async function saveManual(){
   if(isSaving) return;
@@ -279,42 +296,40 @@ async function saveManual(){
     const real=document.getElementById('fReal').value;
     const note=document.getElementById('fNote').value.trim();
     let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
-    let key=name+'|'+area;
+    let key=normKey(name,area);
     manual[key]=obj;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
     document.getElementById('q').value=name;
-    render();
+    invalidateCache(); render();
     let ok = await saveToSheet(obj);
     if(ok){
-      await loadSheet(); render();
+      let idx = sheetData.findIndex(s=>normKey(s.name,s.area)===key);
+      if(idx>=0) sheetData[idx] = {...sheetData[idx], ...obj};
+      else sheetData.push(obj);
+      invalidateCache(); render();
       alert('已儲存到 Google Sheet！所有車友都睇到喇');
     } else {
-      alert('已儲喺你部電話，但未寫到去 Sheet，請檢查 SCRIPT_URL 有冇貼錯');
+      alert('已儲喺你部電話，但未寫到去 Sheet');
     }
-    document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
-  } finally {
-    hideSaving();
-  }
+    ['fName','fArea','fAddr','fHeight','fNote'].forEach(id=> document.getElementById(id).value='');
+    document.getElementById('fReal').value='未試';
+  } finally { hideSaving(); }
   document.getElementById('list').scrollIntoView({behavior:'smooth'});
 }
 function clearManual(){
   if(isSaving) return;
   if(!confirm('清除晒你手動加嘅資料？Sheet 入面嘅資料唔會受影響')) return;
-  manual={}; localStorage.removeItem('v23_manual'); render();
+  manual={}; localStorage.removeItem('v23_manual'); invalidateCache(); render();
 }
 function parseCSV(text){
   const rows = [];
   let row = [], cur = '', inQ = false;
   for(let i=0;i<text.length;i++){
     let c = text[i];
-    if(c==='"'){
-      if(inQ && text[i+1]==='"'){ cur+='"'; i++; }
-      else inQ = !inQ;
-    } else if(c===',' && !inQ){ row.push(cur); cur=''; }
-    else if((c==='\n' || c==='\r') && !inQ){
-      if(c==='\r' && text[i+1]==='\n') i++;
-      row.push(cur); rows.push(row); row=[]; cur='';
-    } else cur+=c;
+    if(c==='"'){ if(inQ && text[i+1]==='"'){ cur+='"'; i++; } else inQ = !inQ; }
+    else if(c===',' && !inQ){ row.push(cur); cur=''; }
+    else if((c==='\n' || c==='\r') && !inQ){ if(c==='\r' && text[i+1]==='\n') i++; row.push(cur); rows.push(row); row=[]; cur=''; }
+    else cur+=c;
   }
   if(cur!=='' || row.length) { row.push(cur); rows.push(row); }
   return rows;
@@ -327,10 +342,7 @@ async function loadSheet(){
     const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));
     if(rows.length===0) return;
     const header = rows[0].map(h=>h.trim());
-    const findCol = (names) => {
-      for(let n of names){ let i = header.indexOf(n); if(i!==-1) return i; }
-      return -1;
-    };
+    const findCol = (names) => { for(let n of names){ let i = header.indexOf(n); if(i!==-1) return i; } return -1; };
     const cName = findCol(['停車場','停车场','name','Name','停車場名']);
     const cArea = findCol(['地區','地区','area','Area']);
     const cAddr = findCol(['地址','address','Address']);
@@ -345,60 +357,56 @@ async function loadSheet(){
       let h = hRaw ? parseFloat(hRaw) : null;
       if(h!=null && isNaN(h)) h = null;
       let real = get(cReal) || '未試';
-      if(real.includes('唔') || real.includes('吾') || real.includes('唔到') || real.toLowerCase().includes('no')) real = '入唔到';
-      else if(real.includes('入到') || real.toLowerCase().includes('yes')) real = '入到';
+      if(real.includes('唔') || real.includes('入唔到')) real = '入唔到';
+      else if(real.includes('入到')) real = '入到';
       else if(real.includes('未')) real = '未試';
       return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote) };
     }).filter(Boolean);
-  }catch(e){ console.error('Sheet load fail', e); sheetData = []; }
+    invalidateCache();
+  }catch(e){ sheetData = []; }
 }
 async function loadGov(){
+  // 優化 6: 政府資料 cache 6 小時, 唔使每次開都重新 download
+  try{
+    const cached = JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
+    if(cached && Date.now() - cached.time < CACHE_TTL && cached.data?.length){
+      govData = cached.data;
+      document.getElementById('status').innerHTML = `✅ 政府資料 (快取) • 共 <b>${govData.length}</b> 個場`;
+      return;
+    }
+  }catch(e){}
   try{
     govData = [];
-    // 1. 先讀舊 API, 呢個先有 height 欄
-    try{
-      const r1 = await fetch('https://resource.data.one.gov.hk/td/carpark/basic_info_all.json');
-      const j1 = await r1.json();
-      let list = j1.car_park || [];
-      govData = list.map(r=>({
-        name: r.name_tc,
-        area: r.district_tc || '',
-        addr: r.displayaddress_tc || '',
+    const [r1, r2] = await Promise.allSettled([
+      fetch('https://resource.data.one.gov.hk/td/carpark/basic_info_all.json'),
+      fetch('https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TW')
+    ]);
+    if(r1.status==='fulfilled'){
+      const j1 = await r1.value.json();
+      govData = (j1.car_park||[]).map(r=>({
+        name: r.name_tc, area: r.district_tc||'', addr: r.displayaddress_tc||'',
         h: (r.height && r.height!=='N/A' && r.height!=='') ? parseFloat(r.height) : null,
-        real: '未試',
-        note: r.remark_tc || '',
-        park_id: r.park_id
+        real:'未試', note: r.remark_tc||'', park_id: r.park_id
       })).filter(d=>d.name);
-    }catch(e){ console.log('basic_info fail', e); }
-    // 2. 再讀新 One-Stop API 補返冇咗嘅場, 記得讀 heightLimit 唔係 height
-    try{
-      const r2 = await fetch('https://api.data.gov.hk/v1/carpark-info-vacancy?data=info&lang=zh_TW');
-      const j2 = await r2.json();
-      let list2 = j2.results || [];
-      list2.forEach(r=>{
+    }
+    if(r2.status==='fulfilled'){
+      const j2 = await r2.value.json();
+      (j2.results||[]).forEach(r=>{
         let name = r.name || r.name_tc;
         if(!name) return;
-        if(govData.find(d=>d.name===name)) return;
-        let hRaw = r.heightLimit ?? r.height ?? r.vehicleHeight ?? r.height_limit;
+        if(govData.find(d=>normKey(d.name,d.area)===normKey(name, r.district||r.district_tc||''))) return;
+        let hRaw = r.heightLimit ?? r.height ?? r.vehicleHeight;
         let h = (hRaw!=null && hRaw!=='' && hRaw!=='N/A') ? parseFloat(hRaw) : null;
-        govData.push({
-          name: name,
-          area: r.district || r.district_tc || '',
-          addr: r.displayAddress || r.displayaddress_tc || r.address || '',
-          h: h,
-          real: '未試',
-          note: r.remark || r.remark_tc || '',
-          park_id: r.park_Id || r.park_id
-        });
+        govData.push({name, area: r.district||r.district_tc||'', addr: r.displayAddress||r.displayaddress_tc||r.address||'', h, real:'未試', note: r.remark||r.remark_tc||'', park_id: r.park_Id||r.park_id});
       });
-    }catch(e){ console.log('one-stop fail', e); }
+    }
+    try{ localStorage.setItem(CACHE_KEY, JSON.stringify({time: Date.now(), data: govData})); }catch(e){}
     let withH = govData.filter(d=>d.h!=null).length;
-    document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 有高度嘅得 <b>${withH}</b> 個 • 其餘真係政府冇提供，要靠車友實測`;
+    document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 有高度嘅得 <b>${withH}</b> 個`;
   }catch(e){
-    document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。手動資料照用到。`;
-    govData = [{name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""}];
+    document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。`;
   }
-  render();
+  invalidateCache(); render();
 }
 async function init(){
   await Promise.all([loadGov(), loadSheet()]);
