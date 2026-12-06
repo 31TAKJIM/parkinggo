@@ -44,6 +44,7 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
 .box textarea{width:100%;margin-top:5px;border-radius:10px;border:1px solid #333;background:#0f1115;color:#fff;padding:10px;font-size:15px;min-height:56px}
 .save{width:100%;height:48px;margin-top:14px;border-radius:12px;border:0;background:#ffb020;font-weight:800;font-size:16px;color:#000}
 .ghost{width:100%;height:44px;margin-top:8px;border-radius:12px;border:1px solid #333;background:#222;color:#ccc;font-size:14px}
+.sync{font-size:12px;color:#7dd79e;margin-top:8px;display:none}
 </style>
 </head>
 <body>
@@ -78,15 +79,17 @@ h1{font-size:22px;margin:0} h1 span{font-size:13px;color:#ffb020;display:block;m
     <option value="入唔到">入唔到 - 實測優先</option>
   </select>
   <label>備註 / 邊個試過 / 幾時試</label><textarea id="fNote" placeholder="例如：阿強 2026-12-03 試過，入到，入口要慢"></textarea>
-  <button class="save" onclick="saveManual()">💾 儲存呢個場</button>
+  <button class="save" onclick="saveManual()">💾 儲存到 Google Sheet，俾晒所有人睇</button>
+  <div class="sync" id="syncMsg">✅ 已寫入 Google Sheet！</div>
   <button class="ghost" onclick="clearManual()">清除我手動加嘅所有資料</button>
-  <div style="font-size:12px;color:#666;margin-top:8px">Google Sheet 會自動合併，Sheet 行先過政府，電話手動行先過 Sheet。</div>
+  <div style="font-size:12px;color:#666;margin-top:8px">而家 App 改完會即刻寫返去你個 Google Sheet，唔再係只儲喺自己部電話。</div>
 </div>
 
 <script>
 const MY_HEIGHT = 1.845;
 const SAFE_HEIGHT = 1.95;
 const SHEET_ID = '14LD1L4W7Q8lpmuPmfK5n_eovLkcAGCxIDUTe-seizW0';
+const SCRIPT_URL = '貼你個 exec link 喺呢度';
 let filter = 'all';
 let govData = [];
 let sheetData = [];
@@ -132,7 +135,7 @@ function render(){
     if(q && !(d.name+d.area+d.addr).toLowerCase().includes(q)) return false;
     return true;
   });
-  document.getElementById('count').textContent = `顯示 ${filtered.length} 個 • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個 • 我手動 ${Object.keys(manual).length} 個`;
+  document.getElementById('count').textContent = `顯示 ${filtered.length} 個 • 政府共 ${govData.length} 個 • Sheet 共 ${sheetData.length} 個`;
   filtered.forEach(d=>{
     const s = statusOf(d);
     const div = document.createElement('div');
@@ -152,7 +155,6 @@ function render(){
       <button onclick="editOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">✏️ 改實測</button>
       <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入到')">✅ 標入到</button>
       <button onclick="quickReal('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}','入唔到')">❌ 標入唔到</button>
-      ${d.isManual?`<button class="del" onclick="delOne('${encodeURIComponent(d.name)}','${encodeURIComponent(d.area||'')}')">刪除</button>`:''}
     </div>`;
     list.appendChild(div);
   });
@@ -170,14 +172,43 @@ function editOne(n,a){
   document.getElementById('fNote').value=d.note||'';
   document.getElementById('formBox').scrollIntoView({behavior:'smooth'});
 }
-function quickReal(n,a,real){
+// 寫返去 Sheet 嘅核心 function
+async function saveToSheet(obj){
+  if(!SCRIPT_URL || SCRIPT_URL.includes('貼你個')){
+    console.log('未設定 SCRIPT_URL, 只儲本地');
+    return false;
+  }
+  try{
+    // Apps Script 唔鍾意 application/json 會 preflight, 用 text/plain 避開
+    await fetch(SCRIPT_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(obj)
+    });
+    return true;
+  }catch(e){
+    console.error('saveToSheet fail', e);
+    return false;
+  }
+}
+async function quickReal(n,a,real){
   n=decodeURIComponent(n); a=decodeURIComponent(a);
   let d = merged().find(x=>x.name===n && (x.area||'')===a);
   if(!d) return;
+  let updated = {...d, real};
+  // 1. 即刻更新畫面
   let key = d.name+'|'+(d.area||'');
-  manual[key] = {...d, real, note: d.note||''};
+  manual[key] = updated;
   localStorage.setItem('v23_manual', JSON.stringify(manual));
   render();
+  // 2. 背景寫去 Sheet
+  let ok = await saveToSheet(updated);
+  if(ok){
+    // 寫完即刻重新 load Sheet, 等所有人睇到嘅都係最新
+    await loadSheet(); render();
+    document.getElementById('syncMsg').style.display='block';
+    setTimeout(()=>document.getElementById('syncMsg').style.display='none', 3000);
+  }
 }
 function delOne(n,a){
   n=decodeURIComponent(n); a=decodeURIComponent(a);
@@ -186,7 +217,7 @@ function delOne(n,a){
   localStorage.setItem('v23_manual', JSON.stringify(manual));
   render();
 }
-function saveManual(){
+async function saveManual(){
   const name=document.getElementById('fName').value.trim();
   if(!name) return alert('請填停車場名');
   const area=document.getElementById('fArea').value.trim();
@@ -194,15 +225,23 @@ function saveManual(){
   const hVal=document.getElementById('fHeight').value;
   const real=document.getElementById('fReal').value;
   const note=document.getElementById('fNote').value.trim();
+  let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
   let key=name+'|'+area;
-  manual[key]={name, area, addr, h: hVal?parseFloat(hVal):null, real, note};
+  manual[key]=obj;
   localStorage.setItem('v23_manual', JSON.stringify(manual));
+  render();
+  let ok = await saveToSheet(obj);
+  if(ok){
+    await loadSheet(); render();
+    alert('已儲存到 Google Sheet！所有車友都睇到喇');
+  } else {
+    alert('已儲喺你部電話，但未寫到去 Sheet，請檢查 SCRIPT_URL 有冇貼錯');
+  }
   document.getElementById('fName').value=''; document.getElementById('fArea').value=''; document.getElementById('fAddr').value=''; document.getElementById('fHeight').value=''; document.getElementById('fNote').value=''; document.getElementById('fReal').value='未試';
-  render(); alert('已儲存！');
   document.getElementById('list').scrollIntoView({behavior:'smooth'});
 }
 function clearManual(){
-  if(!confirm('清除晒你手動加嘅資料？政府資料唔會受影響')) return;
+  if(!confirm('清除晒你手動加嘅資料？Sheet 入面嘅資料唔會受影響')) return;
   manual={}; localStorage.removeItem('v23_manual'); render();
 }
 function parseCSV(text){
@@ -224,13 +263,11 @@ function parseCSV(text){
 }
 async function loadSheet(){
   try{
-    // 用 export, 唔使理個分頁叫咩名, gid=0 即係第一頁
     const url = `https://docs.google.com/spreadsheets/d/${SHEET_ID}/export?format=csv&gid=0`;
     const res = await fetch(url);
     const text = await res.text();
     const rows = parseCSV(text).filter(r=>r.some(c=>c.trim()!==''));
     if(rows.length===0) return;
-    // 第一行係標題, 用標題名嚟搵欄, 唔靠次序
     const header = rows[0].map(h=>h.trim());
     const findCol = (names) => {
       for(let n of names){ let i = header.indexOf(n); if(i!==-1) return i; }
@@ -242,7 +279,6 @@ async function loadSheet(){
     const cH = findCol(['官方高度','高度','height','Height','限高']);
     const cNote = findCol(['備註','备注','note','Note','備注']);
     const cReal = findCol(['車友實測','车友实测','實測','实测','real','Real']);
-    console.log('Sheet header:', header, {cName,cArea,cAddr,cH,cNote,cReal});
     sheetData = rows.slice(1).map(r=>{
       const get = (i) => i>=0 && r[i] ? r[i].trim() : '';
       const name = get(cName);
@@ -251,17 +287,12 @@ async function loadSheet(){
       let h = hRaw ? parseFloat(hRaw) : null;
       if(h!=null && isNaN(h)) h = null;
       let real = get(cReal) || '未試';
-      // 容錯: 入唔到有時打咗入吾到 / 入唔到
       if(real.includes('唔') || real.includes('吾') || real.includes('唔到') || real.toLowerCase().includes('no')) real = '入唔到';
       else if(real.includes('入到') || real.toLowerCase().includes('yes')) real = '入到';
       else if(real.includes('未')) real = '未試';
       return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote) };
     }).filter(Boolean);
-    console.log('Sheet loaded', sheetData.length, sheetData[0]);
-  }catch(e){
-    console.error('Sheet load fail', e);
-    sheetData = [];
-  }
+  }catch(e){ console.error('Sheet load fail', e); sheetData = []; }
 }
 async function loadGov(){
   try{
@@ -287,10 +318,7 @@ async function loadGov(){
     document.getElementById('status').innerHTML = `✅ 政府資料載入成功 • 共 <b>${govData.length}</b> 個場 • 最後更新：${new Date().toLocaleString('zh-HK')}`;
   }catch(e){
     document.getElementById('status').innerHTML = `⚠️ 政府 API 載入唔到，檢查網絡或稍後再試。手動資料照用到。`;
-    govData = [
-      {name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""},
-      {name:"利園一期", area:"銅鑼灣", addr:"希慎道", h:2.0, real:"未試", note:""},
-    ];
+    govData = [{name:"時代廣場", area:"銅鑼灣", addr:"勿地臣街", h:1.9, real:"未試", note:""}];
   }
   render();
 }
@@ -301,4 +329,4 @@ async function init(){
 init();
 </script>
 </body>
-</html>  
+</html>
