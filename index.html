@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<!-- APP_VERSION_V1.1 -->
+<!-- APP_VERSION_V1.0 -->
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
 <meta http-equiv="Pragma" content="no-cache">
 <meta http-equiv="Expires" content="0">
@@ -98,7 +98,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 </head>
 <body>
 <header>
-  <h1>🐋泊鯨高 Parkingo<span class="versionTag" id="versionTag">V1.1</span><span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
+  <h1>🐋泊鯨高 Parkingo<span class="versionTag" id="versionTag">V1.0</span><span id="appSub">你架車 1.85m • 政府API + 車友實測</span></h1>
   <div class="adminBar">
     <span id="adminHint"></span>
     <button class="adminBtn" id="adminBtn" onclick="onAdminBtn()">🔒 管理員</button>
@@ -137,7 +137,7 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
 <div class="status"><span id="status">⏳ 載入緊政府資料...</span><button class="refresh" onclick="forceRefresh()">🔄 重新整理</button></div>
 <div class="status" id="count"></div>
 <div id="list"></div>
-<div class="versionFoot" id="versionFoot">泊鯨高 V1.1</div>
+<div class="versionFoot" id="versionFoot">泊鯨高 V1.0</div>
 <div class="disclaimer">⚠️ 所有數據僅供參考，一切以現場為準。如資料有誤，恕不負責。</div>
 
 <div id="formModal" onclick="if(event.target===this) closeForm()">
@@ -181,7 +181,8 @@ body.admin .adminBtn{background:#22c55e;color:#000;border-color:#22c55e}
   </div>
 </div>
 <script>
-const APP_VERSION = 'V1.1';
+const APP_VERSION = 'V1.0';
+const ADMIN_PASS = '6838';
 let MY_HEIGHT = 1.845;
 try{
   let saved = parseFloat(localStorage.getItem('parkingo_my_height')||'');
@@ -203,6 +204,7 @@ let isSaving = false;
 let searchTimer = null;
 let mergedCache = null;
 let lastGovUpdate = 0;
+let _updateCheckedOnce = false;
 let _updatePrompted = false;
 async function checkUpdate(){
   if(_updatePrompted || isSaving) return;
@@ -210,9 +212,11 @@ async function checkUpdate(){
     let r = await fetch(location.pathname + '?check=' + Date.now(), {cache:'no-store'});
     let t = await r.text();
     if(!t) return;
+    if(!_updateCheckedOnce){ _updateCheckedOnce = true; return; }
     if(!t.includes('APP_VERSION_' + APP_VERSION)){
       _updatePrompted = true;
-      location.reload();
+      if(confirm('泊鯨高有新版本, 宜家更新?')) location.reload();
+      else setTimeout(()=>{ _updatePrompted = false; }, 60000);
     }
   }catch(e){}
 }
@@ -256,22 +260,17 @@ function onAdminBtn(){
 function closeAdminModal(){
   document.getElementById('adminModal').classList.remove('show');
 }
-async function checkAdminPass(){
+function checkAdminPass(){
   let v = document.getElementById('adminPass').value.trim();
-  if(!v) return;
-  try{
-    let r = await fetch(SCRIPT_URL + '?action=verify&pass=' + encodeURIComponent(v));
-    let j = await r.json();
-    if(j.ok){
-      isAdmin = true;
-      try{ localStorage.setItem('parkingo_admin', '1'); }catch(e){}
-      updateAdminUI(); closeAdminModal(); render();
-    } else {
-      alert('密碼錯咗');
-    }
-  }catch(e){ alert('驗證唔到，稍後再試'); }
-  document.getElementById('adminPass').value = '';
-  document.getElementById('adminPass').focus();
+  if(v === ADMIN_PASS){
+    isAdmin = true;
+    try{ localStorage.setItem('parkingo_admin', '1'); }catch(e){}
+    updateAdminUI(); closeAdminModal(); render();
+  } else {
+    alert('密碼錯咗');
+    document.getElementById('adminPass').value = '';
+    document.getElementById('adminPass').focus();
+  }
 }
 document.getElementById('adminPass').addEventListener('keyup', (e)=>{ if(e.key==='Enter') checkAdminPass(); });
 function requireAdmin(){
@@ -302,9 +301,6 @@ document.getElementById('presets').addEventListener('click', (e)=>{
   setCarHeight(parseFloat(b.dataset.h));
 });
 function mergeFields(oldObj, newObj){
-  if(oldObj.updatedAt && newObj.updatedAt && newObj.updatedAt < oldObj.updatedAt){
-    return {...oldObj};
-  }
   let out = {...oldObj};
   for(let k in newObj){
     let v = newObj[k];
@@ -418,13 +414,11 @@ function render(){
     let hText = d.h!=null ? `${d.h.toFixed(2)}m` : '無資料';
     let diffText = d.h!=null ? `剩 ${(d.h - MY_HEIGHT).toFixed(2)}m` : '';
     let navUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((d.name||'') + ' ' + (d.addr||'') + ' 香港')}`;
-    let timeText = d.updatedAt ? `<div class="note">🕐 更新：${new Date(d.updatedAt).toLocaleString('zh-HK')}</div>` : '';
     div.innerHTML = `<div class="top"><div><div class="name">${esc(d.name)} ${d.isManual?'✏️':''} ${d.isSheet?'📄':''}</div><div class="area">${esc(d.area||'')} ${d.isNew?'• 手動新增':''}</div></div><div class="badge">${s.txt}</div></div>
     <div class="addr">📍 ${esc(d.addr||'')}</div>
     <div class="meta"><span>官方限高 <b>${hText}</b></span><span>${diffText}</span></div>
     ${realHtml}
     ${d.note?`<div class="note">💬 ${esc(d.note)}</div>`:''}
-    ${timeText}
     <div class="btn-row">
       <button class="admin-only" data-act="edit" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✏️ 改實測</button>
       <button class="admin-only" data-act="ok" data-n="${esc(d.name)}" data-a="${esc(d.area||'')}">✅ 入到</button>
@@ -476,7 +470,7 @@ async function quickReal(n,a,real){
   if(!d) return;
   showSaving();
   try{
-    let updated = {...d, real, realHeight: MY_HEIGHT, updatedAt: Date.now()};
+    let updated = {...d, real, realHeight: MY_HEIGHT};
     let key = normKey(d.name,d.area);
     manual[key] = updated;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
@@ -504,7 +498,7 @@ async function saveManual(){
     const hVal=document.getElementById('fHeight').value;
     const real=document.getElementById('fReal').value;
     const note=document.getElementById('fNote').value.trim();
-    let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note, realHeight: MY_HEIGHT, updatedAt: Date.now()};
+    let obj={name, area, addr, h: hVal?parseFloat(hVal):null, real, note, realHeight: MY_HEIGHT};
     let key=normKey(name,area);
     manual[key]=obj;
     localStorage.setItem('v23_manual', JSON.stringify(manual));
@@ -560,7 +554,6 @@ async function loadSheet(){
     const cNote = findCol(['備註','备注','note','Note','備注']);
     const cReal = findCol(['車友實測','车友实测','實測','实测','real','Real']);
     const cRealH = findCol(['實測車高','实测车高','realHeight','測試車高','車高']);
-    const cTime = findCol(['更新時間','更新时间','updatedAt','時間']);
     sheetData = rows.slice(1).map(r=>{
       const get = (i) => i>=0 && r[i] ? r[i].trim() : '';
       const name = get(cName);
@@ -575,10 +568,7 @@ async function loadSheet(){
       let rhRaw = get(cRealH).replace(/米|m|M| /g,'');
       let realHeight = rhRaw ? parseFloat(rhRaw) : null;
       if(realHeight && isNaN(realHeight)) realHeight = null;
-      let timeRaw = get(cTime);
-      let updatedAt = timeRaw ? Date.parse(timeRaw.replace(/-/g,'/')) : 0;
-      if(isNaN(updatedAt)) updatedAt = 0;
-      return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote), realHeight, updatedAt };
+      return { name, area: get(cArea), addr: get(cAddr), h, real, note: get(cNote), realHeight };
     }).filter(Boolean);
     invalidateCache();
   }catch(e){ sheetData = []; }
@@ -634,7 +624,6 @@ async function init(){
   document.getElementById('versionFoot').textContent = '泊鯨高 ' + APP_VERSION;
   updateAdminUI();
   updateHeightUI();
-  checkUpdate();
   await Promise.all([loadGov(false), loadSheet()]);
   render();
 }
